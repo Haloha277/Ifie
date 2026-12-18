@@ -64,6 +64,7 @@ export function WebViewport() {
   const settings = useBrowserStore((s) => s.settings);
   const extensions = useBrowserStore((s) => s.extensions);
   const findQuery = useBrowserStore((s) => s.findQuery);
+  const nativeOverlayOpen = useBrowserStore((s) => s.searchOverlayOpen || s.quickMenuOpen || s.tabManagerOpen || s.pageMenuOpen || s.clearDataModalOpen || s.aiDrawerOpen || s.aiSettingsOpen || s.automationDrawerOpen);
 
   const navigateTo = useBrowserStore((s) => s.navigateTo);
   const createTab = useBrowserStore((s) => s.createTab);
@@ -82,7 +83,7 @@ export function WebViewport() {
     if (!plugin) return;
     const tabId = activeTab.id;
     const hide = () => void plugin.setViewport({ tabId, left: 0, top: 0, width: 0, height: 0, visible: false });
-    if (isInternalUrl(activeTab.url) || activeTab.error) {
+    if (isInternalUrl(activeTab.url) || activeTab.error || nativeOverlayOpen) {
       hide();
       return;
     }
@@ -101,7 +102,7 @@ export function WebViewport() {
       window.removeEventListener('resize', updateBounds);
       hide();
     };
-  }, [activeTab.id, activeTab.url, activeTab.error]);
+  }, [activeTab.id, activeTab.url, activeTab.error, nativeOverlayOpen]);
 
   const matchCount = useMemo(() => {
     if (!findQuery.trim() || !activeTab.readerData) return 0;
