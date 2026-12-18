@@ -8,7 +8,15 @@ import type {
   EngineNavigationResult,
 } from './BrowserEngineAdapter';
 
+export interface NativeWebViewNavigationEvent {
+  tabId: string;
+  finalUrl: string;
+  title: string;
+  isHttps: boolean;
+}
+
 export interface IfieCapacitorWebViewPlugin {
+  addListener(eventName: 'navigationChanged', listener: (event: NativeWebViewNavigationEvent) => void): Promise<{ remove(): Promise<void> }>;
   setViewport(options: { tabId: string; left: number; top: number; width: number; height: number; visible: boolean }): Promise<void>;
   createTab(options: { tabId: string; isPrivate: boolean }): Promise<void>;
   destroyTab(options: { tabId: string }): Promise<void>;
