@@ -1,0 +1,134 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ifie-accent: #ff5a36;
+  --ifie-bg: #f6f7f9;
+  --ifie-surface: #ffffff;
+  --ifie-elevated: #eceff3;
+  --ifie-border: rgba(15, 23, 42, 0.09);
+  --ifie-text: #111318;
+  --ifie-muted: #5b616e;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.dark {
+  --ifie-bg: #0f0f12;
+  --ifie-surface: #17171c;
+  --ifie-elevated: #212128;
+  --ifie-border: rgba(255, 255, 255, 0.08);
+  --ifie-text: #f5f5f7;
+  --ifie-muted: #9898a3;
+}
+
+body {
+  background-color: var(--ifie-bg);
+  color: var(--ifie-text);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: 'Plus Jakarta Sans', 'DM Sans', sans-serif;
+}
+
+.font-mono-code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth GPU-composited micro-animations */
+@keyframes ifieSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ifieFadeScale {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-ifie-sheet {
+  animation: ifieSheetUp 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-ifie-pop {
+  animation: ifieFadeScale 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ifie-sheet,
+  .animate-ifie-pop {
+    animation: none;
+  }
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 155, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 140, 155, 0.45);
+}
+
+/* Wallpaper themes derived from IFIE visual system */
+.ifie-wallpaper-obsidian {
+  background: radial-gradient(circle at 50% 0%, rgba(255, 90, 54, 0.08), transparent 55%),
+    var(--ifie-bg);
+}
+
+.ifie-wallpaper-celestial {
+  background:
+    radial-gradient(ellipse at 20% 8%, rgba(72, 130, 235, 0.16), transparent 52%),
+    radial-gradient(ellipse at 82% 14%, rgba(255, 90, 54, 0.11), transparent 46%),
+    radial-gradient(circle at 50% 78%, rgba(124, 92, 255, 0.08), transparent 60%),
+    var(--ifie-bg);
+}
+
+.ifie-wallpaper-slate {
+  background: linear-gradient(165deg, rgba(148, 163, 184, 0.08) 0%, transparent 45%),
+    var(--ifie-bg);
+}
+
+.ifie-wallpaper-aurora {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(16, 185, 129, 0.13), transparent 48%),
+    radial-gradient(circle at 82% 28%, rgba(59, 130, 246, 0.14), transparent 50%),
+    var(--ifie-bg);
+}
+
+.ifie-wallpaper-minimal {
+  background: var(--ifie-bg);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

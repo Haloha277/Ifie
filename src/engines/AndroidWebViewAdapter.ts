@@ -1,0 +1,167 @@
+import type { ExtractedPageData } from '../types/browser';
+import { getDisplayHost, getInternalTitle, isInternalUrl } from '../utils/url';
+import type {
+  BrowserEngineAdapter,
+  EngineCapabilities,
+  EngineNavigationRequest,
+  EngineNavigationResult,
+} from './BrowserEngineAdapter';
+
+export interface IfieCapacitorWebViewPlugin {
+  createTab(options: { tabId: string; isPrivate: boolean }): Promise<void>;
+  destroyTab(options: { tabId: string }): Promise<void>;
+  suspendTab(options: { tabId: string }): Promise<void>;
+  resumeTab(options: { tabId: string }): Promise<void>;
+  navigate(options: {
+    tabId: string;
+    url: string;
+    desktopMode: boolean;
+    javaScriptEnabled: boolean;
+  }): Promise<{
+    finalUrl: string;
+    title: string;
+    favicon?: string;
+    isHttps: boolean;
+  }>;
+  extractPageContent(options: { tabId: string }): Promise<ExtractedPageData>;
+  reload(options: { tabId: string }): Promise<void>;
+  stopLoading(options: { tabId: string }): Promise<void>;
+  setZoom(options: { tabId: string; zoomLevel: number }): Promise<void>;
+  clearBrowsingData(options: {
+    cookies: boolean;
+    cache: boolean;
+    privateOnly?: boolean;
+  }): Promise<void>;
+}
+
+interface CapacitorBridgeWindow extends Window {
+  Capacitor?: {
+    isNativePlatform?: () => boolean;
+    getPlatform?: () => string;
+    Plugins?: {
+      IfieWebView?: IfieCapacitorWebViewPlugin;
+    };
+  };
+}
+
+export class AndroidWebViewAdapter implements BrowserEngineAdapter {
+  readonly platform = 'android-webview' as const;
+
+  private getPlugin(): IfieCapacitorWebViewPlugin | undefined {
+    const win = window as CapacitorBridgeWindow;
+    return win.Capacitor?.Plugins?.IfieWebView;
+  }
+
+  getCapabilities(): EngineCapabilities {
+    const pluginReady = Boolean(this.getPlugin());
+    return {
+      platform: 'android-webview',
+      supportsFullWebFrame: true,
+      supportsNativeBackNavigation: true,
+      supportsLocalCookiesIsolation: true,
+      supportsNativeDownloads: true,
+      supportsDirectDomAutomation: true,
+      notes: pluginReady
+        ? 'Connected to native Android WebView (IfieWebView Capacitor plugin). Browsing runs locally on device.'
+        : 'Android WebView bridge configured; waiting for Capacitor native shell.',
+    };
+  }
+
+  async createTabSession(tabId: string, isPrivate: boolean): Promise<void> {
+    await this.getPlugin()?.createTab({ tabId, isPrivate });
+  }
+
+  async destroyTabSession(tabId: string): Promise<void> {
+    await this.getPlugin()?.destroyTab({ tabId });
+  }
+
+  async suspendTabSession(tabId: string): Promise<void> {
+    await this.getPlugin()?.suspendTab({ tabId });
+  }
+
+  async resumeTabSession(tabId: string): Promise<void> {
+    await this.getPlugin()?.resumeTab({ tabId });
+  }
+
+  async navigate(req: EngineNavigationRequest): Promise<EngineNavigationResult> {
+    if (isInternalUrl(req.url)) {
+      return {
+        finalUrl: req.url,
+        title: getInternalTitle(req.url),
+        isHttps: true,
+        renderMode: 'internal',
+        frameAllowed: true,
+      };
+    }
+
+    const plugin = this.getPlugin();
+    if (!plugin) {
+      return {
+        finalUrl: req.url,
+        title: getDisplayHost(req.url),
+        isHttps: req.url.startsWith('https://'),
+        renderMode: 'reader',
+        frameAllowed: false,
+        error: 'IfieWebView native plugin is unavailable outside Android APK runtime.',
+      };
+    }
+
+    const result = await plugin.navigate({
+      tabId: req.tabId,
+      url: req.url,
+      desktopMode: req.desktopMode,
+      javaScriptEnabled: req.javaScriptEnabled,
+    });
+
+    return {
+      finalUrl: result.finalUrl,
+      title: result.title || getDisplayHost(result.finalUrl),
+      favicon: result.favicon,
+      isHttps: result.isHttps,
+      renderMode: 'iframe',
+      frameAllowed: true,
+    };
+  }
+
+  async extractReaderContent(_url: string, _desktopMode: boolean): Promise<ExtractedPageData> {
+    const plugin = this.getPlugin();
+    if (!plugin) {
+      throw new Error('Native WebView plugin unavailable');
+    }
+    return plugin.extractPageContent({ tabId: 'active' });
+  }
+
+  async reload(
+    tabId: string,
+    url: string,
+    desktopMode: boolean,
+  ): Promise<EngineNavigationResult> {
+    const plugin = this.getPlugin();
+    if (plugin) {
+      await plugin.reload({ tabId });
+    }
+    return this.navigate({
+      tabId,
+      url,
+      desktopMode,
+      isPrivate: false,
+      javaScriptEnabled: true,
+    });
+  }
+
+  stopLoading(tabId: string): void {
+    void this.getPlugin()?.stopLoading({ tabId });
+  }
+
+  async setZoom(tabId: string, zoomLevel: number): Promise<void> {
+    await this.getPlugin()?.setZoom({ tabId, zoomLevel });
+  }
+
+  async clearSessionData(options: {
+    cookies: boolean;
+    cache: boolean;
+    privateOnly?: boolean;
+  }): Promise<void> {
+    await this.getPlugin()?.clearBrowsingData(options);
+  }
+}

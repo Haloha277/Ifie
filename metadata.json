@@ -1,0 +1,6 @@
+{
+  "name": "IFIE Browser",
+  "description": "IFIE is a hybrid web-first and Android-ready modern browser featuring multi-tab management, modular engine abstraction, integrated AI assistant, safe automation, and extension architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
