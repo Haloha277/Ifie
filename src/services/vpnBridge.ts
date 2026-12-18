@@ -107,7 +107,13 @@ export async function updateVpnSettings(patch: {
   privateTabsOnly?: boolean;
   bypassForSearch?: boolean;
   autoConnect?: boolean;
-}): Promise<VpnStatusSnapshot> {
+}): Promise<VpnStatusSnapshot> 
+  const nativePlugin = getNativeVpnPlugin();
+  if (nativePlugin) {
+    if (patch.protocol) await nativePlugin.setProtocol({ protocol: patch.protocol });
+    return fetchVpnStatus();
+  }
+{
   const res = await fetch('/api/vpn/options', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
