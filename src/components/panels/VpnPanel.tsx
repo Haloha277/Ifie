@@ -75,6 +75,8 @@ export function VpnPanel() {
       } else {
         showToast('VPN Disconnected');
       }
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengubah DNS protection');
     } finally {
       setBusy(false);
     }
@@ -104,6 +106,8 @@ export function VpnPanel() {
     try {
       const res = await testDohLookup(testDomain.trim());
       setDnsResult(res);
+    } catch (error) {
+      setDnsResult({ ok: false, resolver: 'DoH', latencyMs: 0, answers: [], error: error instanceof Error ? error.message : 'DoH lookup failed' });
     } finally {
       setTestingDns(false);
     }
