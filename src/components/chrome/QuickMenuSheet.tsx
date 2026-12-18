@@ -80,14 +80,14 @@ export function QuickMenuSheet() {
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/55 backdrop-blur-[2px] md:p-4"
+      className="no-print fixed inset-0 z-[70] flex items-end md:items-center justify-center bg-black/55 backdrop-blur-[2px] px-3 pt-[max(12px,env(safe-area-inset-top,0px))] pb-[calc(env(safe-area-inset-bottom,0px)+14px)] md:p-4"
       onClick={close}
     >
       <div
         role="dialog"
         aria-label="IFIE Quick Menu"
         onClick={(e) => e.stopPropagation()}
-        className="animate-ifie-sheet w-full md:max-w-[420px] max-h-[88vh] overflow-y-auto rounded-t-3xl md:rounded-2xl bg-white dark:bg-[#17171C] border border-zinc-200 dark:border-white/[0.09] shadow-2xl p-4 space-y-4"
+        className="animate-ifie-sheet w-full md:max-w-[420px] max-h-[82dvh] overflow-y-auto rounded-3xl md:rounded-2xl bg-white dark:bg-[#17171C] border border-zinc-200 dark:border-white/[0.09] shadow-2xl p-4 space-y-4"
       >
         {/* Header Card (Reference Frame 015 & 063) */}
         <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-zinc-100 dark:bg-[#202027]">
