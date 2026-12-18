@@ -47,6 +47,7 @@ const permissions = [
   'android.permission.INTERNET',
   'android.permission.ACCESS_NETWORK_STATE',
   'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
   'android.permission.POST_NOTIFICATIONS',
 ];
 for (const permission of permissions) {
@@ -58,13 +59,16 @@ for (const permission of permissions) {
 if (!manifest.includes('IfieVpnService')) {
   manifest = manifest.replace(
     '</application>',
-    '        <service android:name="com.ifie.browser.plugins.IfieVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="specialUse" android:exported="false"><intent-filter><action android:name="android.net.VpnService" /></intent-filter></service>\n        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />\n    </application>'
+    '        <service android:name="com.ifie.browser.plugins.IfieVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="specialUse" android:exported="false"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-requested local DNS filtering service" /><intent-filter><action android:name="android.net.VpnService" /></intent-filter></service>\n        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />\n    </application>'
   );
 }
 await writeFile(manifestPath, manifest);
 
 const gradlePath = path.join(appRoot, 'build.gradle');
 let gradle = await readFile(gradlePath, 'utf8');
+if (!gradle.includes('org.jetbrains.kotlin.android')) {
+  gradle = gradle.replace(/plugins\s*\{/, "plugins {\n    id 'org.jetbrains.kotlin.android' version '2.0.21'");
+}
 if (!gradle.includes('androidx.core:core-ktx')) {
   gradle = gradle.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'androidx.core:core-ktx:1.15.0'");
 }
