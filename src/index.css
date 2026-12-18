@@ -21,6 +21,16 @@
   --ifie-muted: #9898a3;
 }
 
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+button, a, select, input {
+  touch-action: manipulation;
+}
+
 body {
   background-color: var(--ifie-bg);
   color: var(--ifie-text);
