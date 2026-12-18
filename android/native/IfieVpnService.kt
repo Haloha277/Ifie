@@ -86,7 +86,6 @@ class IfieVpnService : VpnService() {
                 .establish() ?: throw IllegalStateException("Android could not establish the DNS tunnel")
 
             vpnInterface = established
-            ParcelFileDescriptor.setBlocking(established.fileDescriptor, true)
             activeDns = dnsPrimary
             activeProtocol = protocol
             isRunning = true
