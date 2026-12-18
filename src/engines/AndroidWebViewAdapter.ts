@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { ExtractedPageData } from '../types/browser';
 import { getDisplayHost, getInternalTitle, isInternalUrl } from '../utils/url';
 import type {
@@ -34,22 +35,15 @@ export interface IfieCapacitorWebViewPlugin {
   }): Promise<void>;
 }
 
-interface CapacitorBridgeWindow extends Window {
-  Capacitor?: {
-    isNativePlatform?: () => boolean;
-    getPlatform?: () => string;
-    Plugins?: {
-      IfieWebView?: IfieCapacitorWebViewPlugin;
-    };
-  };
-}
+const IfieWebView = registerPlugin<IfieCapacitorWebViewPlugin>('IfieWebView');
 
 export class AndroidWebViewAdapter implements BrowserEngineAdapter {
   readonly platform = 'android-webview' as const;
 
   private getPlugin(): IfieCapacitorWebViewPlugin | undefined {
-    const win = window as CapacitorBridgeWindow;
-    return win.Capacitor?.Plugins?.IfieWebView;
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
+      ? IfieWebView
+      : undefined;
   }
 
   getCapabilities(): EngineCapabilities {
