@@ -18,8 +18,19 @@ class IfieVpnPlugin : Plugin() {
     private var pendingProtocol: String = "auto"
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    override fun load() {
+        pendingProtocol = context.getSharedPreferences("ifie_vpn", 0).getString("protocol", "auto") ?: "auto"
+    }
+
     @PluginMethod
     fun getStatus(call: PluginCall) { call.resolve(statusObject()) }
+
+    @PluginMethod
+    fun setProtocol(call: PluginCall) {
+        pendingProtocol = call.getString("protocol", "auto") ?: "auto"
+        context.getSharedPreferences("ifie_vpn", 0).edit().putString("protocol", pendingProtocol).apply()
+        call.resolve(statusObject())
+    }
 
     @PluginMethod
     fun connect(call: PluginCall) {
@@ -60,7 +71,7 @@ class IfieVpnPlugin : Plugin() {
 
     private fun statusObject(): JSObject = JSObject().apply {
         put("connected", IfieVpnService.isRunning)
-        put("protocol", IfieVpnService.activeProtocol)
+        put("protocol", if (IfieVpnService.isRunning) IfieVpnService.activeProtocol else pendingProtocol)
         put("dnsResolverName", "DNS-over-HTTPS (" + IfieVpnService.activeDns + ")")
         put("exitIp", null)
         put("exitLocation", "DNS-only protection")
