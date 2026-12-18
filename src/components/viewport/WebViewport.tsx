@@ -64,7 +64,7 @@ export function WebViewport() {
   const settings = useBrowserStore((s) => s.settings);
   const extensions = useBrowserStore((s) => s.extensions);
   const findQuery = useBrowserStore((s) => s.findQuery);
-  const nativeOverlayOpen = useBrowserStore((s) => s.searchOverlayOpen || s.quickMenuOpen || s.tabManagerOpen || s.pageMenuOpen || s.clearDataModalOpen || s.aiDrawerOpen || s.aiSettingsOpen || s.automationDrawerOpen);
+  const nativeOverlayOpen = useBrowserStore((s) => s.searchOverlayOpen || s.quickMenuOpen || s.tabManagerOpen || s.pageMenuOpen || s.clearDataModalOpen || s.aiDrawerOpen || s.aiSettingsOpen || s.automationDrawerOpen || Boolean(s.toast));
 
   const navigateTo = useBrowserStore((s) => s.navigateTo);
   const createTab = useBrowserStore((s) => s.createTab);
