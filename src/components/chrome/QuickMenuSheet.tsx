@@ -69,8 +69,10 @@ export function QuickMenuSheet() {
       showToast(
         next.connected
           ? `Encrypted DNS aktif (${next.dnsResolverName})`
-          : 'IFIE VPN dinonaktifkan',
+          : 'Encrypted DNS dinonaktifkan',
       );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal mengubah status DNS protection');
     } finally {
       setVpnBusy(false);
     }
@@ -326,12 +328,12 @@ export function QuickMenuSheet() {
             </span>
             <div className="min-w-0">
               <div className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                IFIE VPN {vpnActive ? '· Terproteksi' : '· Pengaturan & Tunnel'}
+                Encrypted DNS {vpnActive ? '· Aktif' : '· Nonaktif'}
               </div>
               <div className="text-[11px] text-zinc-500 truncate">
                 {vpnActive
-                  ? `${vpn?.dnsResolverName} · ${vpn?.exitIp || 'Secured'}`
-                  : 'Enkripsi DNS (DoH) & privasi tunnel browsing'}
+                  ? `${vpn?.dnsResolverName || 'DNS-over-HTTPS'} · DNS-only`
+                  : 'DNS-over-HTTPS · bukan full traffic VPN'}
               </div>
             </div>
           </div>
