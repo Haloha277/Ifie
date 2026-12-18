@@ -64,10 +64,27 @@ if (!manifest.includes('IfieVpnService')) {
 }
 await writeFile(manifestPath, manifest);
 
+const rootGradlePath = path.join(androidRoot, 'build.gradle');
+let rootGradle = await readFile(rootGradlePath, 'utf8');
+if (!rootGradle.includes('kotlin-gradle-plugin')) {
+  rootGradle = rootGradle.replace(
+    /(classpath\s+['"]com\.android\.tools\.build:gradle:[^'"]+['"])/,
+    "$1\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21'"
+  );
+}
+await writeFile(rootGradlePath, rootGradle);
+
 const gradlePath = path.join(appRoot, 'build.gradle');
 let gradle = await readFile(gradlePath, 'utf8');
-if (!gradle.includes('org.jetbrains.kotlin.android')) {
-  gradle = gradle.replace(/plugins\s*\{/, "plugins {\n    id 'org.jetbrains.kotlin.android' version '2.0.21'");
+if (!gradle.includes('kotlin-android') && !gradle.includes('org.jetbrains.kotlin.android')) {
+  if (/plugins\s*\{/.test(gradle)) {
+    gradle = gradle.replace(/plugins\s*\{/, "plugins {\n    id 'org.jetbrains.kotlin.android'");
+  } else {
+    gradle = gradle.replace(
+      /apply plugin: ['"]com\.android\.application['"]/,
+      "$&\napply plugin: 'kotlin-android'"
+    );
+  }
 }
 if (!gradle.includes('androidx.core:core-ktx')) {
   gradle = gradle.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'androidx.core:core-ktx:1.15.0'");
