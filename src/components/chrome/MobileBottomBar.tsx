@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Home, Menu, Plus, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Menu, Plus, Sparkles } from 'lucide-react';
 import { useBrowserStore } from '../../stores/useBrowserStore';
 
 export function MobileBottomBar() {
@@ -18,14 +18,14 @@ export function MobileBottomBar() {
   return (
     <nav
       aria-label="Mobile browser navigation"
-      className="no-print md:hidden grid grid-cols-5 items-center h-[52px] px-2 bg-white/95 dark:bg-[#141419]/95 backdrop-blur-md border-t border-zinc-200 dark:border-white/[0.08] shrink-0"
+      className="no-print md:hidden grid grid-cols-5 items-center min-h-[52px] h-[calc(52px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] px-2 bg-white/95 dark:bg-[#141419]/95 backdrop-blur-md border-t border-zinc-200 dark:border-white/[0.08] shrink-0 relative z-40"
     >
       <button
         type="button"
         onClick={() => void goBack()}
         disabled={!canGoBack}
         aria-label="Back"
-        className="h-11 flex items-center justify-center text-zinc-700 dark:text-zinc-200 disabled:opacity-25 active:scale-95 transition-transform"
+        className="h-12 min-w-12 flex items-center justify-center text-zinc-700 dark:text-zinc-200 disabled:opacity-25 active:scale-95 transition-transform"
       >
         <ArrowLeft className="w-5 h-5" />
       </button>
@@ -79,12 +79,6 @@ export function MobileBottomBar() {
         {isHome ? <Menu className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
       </button>
 
-      {/* Keep Home accessible on long press or quick menu */}
-      <span className="sr-only">
-        <button type="button" onClick={() => void goHome()}>
-          <Home className="w-4 h-4" />
-        </button>
-      </span>
     </nav>
   );
 }
