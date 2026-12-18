@@ -68,7 +68,7 @@ export function QuickMenuSheet() {
       updateSettings({ vpnGuardEnabled: next.connected });
       showToast(
         next.connected
-          ? `IFIE VPN aktif (${next.exitIp || 'Encrypted Tunnel'})`
+          ? `Encrypted DNS aktif (${next.dnsResolverName})`
           : 'IFIE VPN dinonaktifkan',
       );
     } finally {
@@ -99,7 +99,7 @@ export function QuickMenuSheet() {
               </div>
               <div className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                 {vpnActive
-                  ? `Terproteksi · ${vpn?.exitIp || 'VPN Aktif'}`
+                  ? `DNS terenkripsi · ${vpn?.dnsResolverName || 'Aktif'}`
                   : 'Profil Lokal · Siap Android APK'}
               </div>
             </div>
@@ -132,7 +132,7 @@ export function QuickMenuSheet() {
               <Shield className={`w-4 h-4 ${vpnBusy ? 'animate-pulse' : ''}`} />
             </span>
             <span className="text-[11px] font-medium text-zinc-800 dark:text-zinc-200 text-center leading-tight">
-              {vpnBusy ? 'Proses...' : vpnActive ? 'VPN Aktif' : 'VPN'}
+              {vpnBusy ? 'Proses...' : vpnActive ? 'DNS Aktif' : 'DNS Protect'}
             </span>
           </button>
 
