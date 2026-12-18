@@ -3,9 +3,6 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths:
-      - '**'
-      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,7 +25,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -48,8 +44,16 @@ jobs:
       - name: Build web application
         run: npm run build
 
-      - name: Generate Android project
-        run: npx cap add android
+      - name: Preserve native sources and generate Android project
+        run: |
+          mkdir -p /tmp/ifie-native
+          cp -R android/native /tmp/ifie-native/native
+          cp android/README_ANDROID_BRIDGE.md /tmp/ifie-native/README_ANDROID_BRIDGE.md
+          rm -rf android
+          npx cap add android
+          mkdir -p android/native
+          cp -R /tmp/ifie-native/native/. android/native/
+          cp /tmp/ifie-native/README_ANDROID_BRIDGE.md android/README_ANDROID_BRIDGE.md
 
       - name: Copy and register IFIE native plugins
         run: node scripts/prepare-android.mjs
