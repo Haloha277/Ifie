@@ -1,0 +1,72 @@
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const androidRoot = path.join(root, 'android');
+const appRoot = path.join(androidRoot, 'app');
+const javaRoot = path.join(appRoot, 'src/main/java/com/ifie/browser');
+const pluginRoot = path.join(javaRoot, 'plugins');
+
+if (!existsSync(path.join(appRoot, 'build.gradle'))) {
+  throw new Error('Capacitor Android project was not generated. Run npx cap add android first.');
+}
+
+await mkdir(pluginRoot, { recursive: true });
+for (const name of ['IfieWebViewPlugin.kt', 'IfieWebViewManager.kt', 'IfieVpnPlugin.kt', 'IfieVpnService.kt']) {
+  await copyFile(path.join(root, 'android/native', name), path.join(pluginRoot, name));
+}
+
+const activityCandidates = [
+  path.join(javaRoot, 'MainActivity.java'),
+  path.join(javaRoot, 'MainActivity.kt'),
+];
+const activityPath = activityCandidates.find(existsSync);
+if (!activityPath) throw new Error('Capacitor MainActivity was not found in the expected package.');
+
+let activity = await readFile(activityPath, 'utf8');
+if (activityPath.endsWith('.kt')) {
+  if (!activity.includes('registerPlugin(IfieWebViewPlugin::class.java)')) {
+    activity = activity.replace(
+      /class MainActivity\s*:\s*BridgeActivity\(\)\s*\{/,
+      'class MainActivity : BridgeActivity() {\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(IfieWebViewPlugin::class.java)\n        registerPlugin(IfieVpnPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }'
+    );
+    activity = activity.replace(/^package ([^\n]+)$/m, '$&\n\nimport com.ifie.browser.plugins.IfieWebViewPlugin\nimport com.ifie.browser.plugins.IfieVpnPlugin');
+  }
+} else if (!activity.includes('IfieWebViewPlugin.class')) {
+  activity = activity.replace(
+    /public class MainActivity extends BridgeActivity\s*\{/,
+    'public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(com.ifie.browser.plugins.IfieWebViewPlugin.class);\n        registerPlugin(com.ifie.browser.plugins.IfieVpnPlugin.class);\n        super.onCreate(savedInstanceState);\n    }'
+  );
+}
+await writeFile(activityPath, activity);
+
+const manifestPath = path.join(appRoot, 'src/main/AndroidManifest.xml');
+let manifest = await readFile(manifestPath, 'utf8');
+const permissions = [
+  'android.permission.INTERNET',
+  'android.permission.ACCESS_NETWORK_STATE',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.POST_NOTIFICATIONS',
+];
+for (const permission of permissions) {
+  if (!manifest.includes(permission)) {
+    manifest = manifest.replace('<manifest', '<manifest');
+    manifest = manifest.replace(/(<manifest[^>]*>)/, `$1\n    <uses-permission android:name="${permission}" />`);
+  }
+}
+if (!manifest.includes('IfieVpnService')) {
+  manifest = manifest.replace(
+    '</application>',
+    '        <service android:name="com.ifie.browser.plugins.IfieVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:foregroundServiceType="specialUse" android:exported="false"><intent-filter><action android:name="android.net.VpnService" /></intent-filter></service>\n        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />\n    </application>'
+  );
+}
+await writeFile(manifestPath, manifest);
+
+const gradlePath = path.join(appRoot, 'build.gradle');
+let gradle = await readFile(gradlePath, 'utf8');
+if (!gradle.includes('androidx.core:core-ktx')) {
+  gradle = gradle.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'androidx.core:core-ktx:1.15.0'");
+}
+await writeFile(gradlePath, gradle);
+console.log('Android native bridge sources and manifest configured.');

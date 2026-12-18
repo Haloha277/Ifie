@@ -1,28 +1,31 @@
-# IFIE Browser — Android Conversion Readiness Guide
+# IFIE Browser — Android build
 
-**Brand Identity:** IFIE Browser (`com.ifie.browser`)
+The Android wrapper is generated from Capacitor 7 during CI so the native Gradle project always matches the pinned Capacitor major version.
 
-## Hybrid Engine Architecture
-The React + TypeScript frontend communicates strictly with `BrowserEngineAdapter` (`src/engines/BrowserEngineAdapter.ts`) via `EngineFactory.ts`.
+## Local build
 
-- **Web Runtime (`WebBrowserAdapter`)**: Uses Live Frame (`<iframe>`) for embed-friendly sites and Safe Reader extraction (`/api/browser/reader`) when `X-Frame-Options` or `CSP frame-ancestors` blocks iframe embedding.
-- **Android APK Runtime (`AndroidWebViewAdapter`)**: Detects Capacitor Android (`window.Capacitor.isNativePlatform()`) and routes browsing directly to local on-device Android `WebView` instances via `IfieWebViewPlugin.kt` (`android/native/IfieWebViewPlugin.kt`).
+Requirements: Node.js 22+, JDK 21, Android SDK (platform 35 and build-tools), and npm.
 
-## Conversion Steps (When Ready to Build APK)
-1. Build the production web bundle:
-   ```bash
-   npm run build
-   ```
-2. Install Capacitor Android packages:
-   ```bash
-   npm install @capacitor/core @capacitor/cli @capacitor/android
-   npx cap init "IFIE Browser" com.ifie.browser --web-dir=dist
-   npx cap add android
-   ```
-3. Copy `android/native/IfieWebViewPlugin.kt`, `android/native/IfieWebViewManager.kt`, `android/native/IfieVpnService.kt`, and `android/native/IfieVpnPlugin.kt` into `android/app/src/main/java/com/ifie/browser/plugins/` and register both `IfieWebViewPlugin` and `IfieVpnPlugin` in `MainActivity.kt`.
-4. Merge permissions, `BIND_VPN_SERVICE`, and `<meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />` from `android/native/AndroidManifest.permissions.xml`.
-5. Sync and open in Android Studio:
-   ```bash
-   npx cap sync android
-   npx cap open android
-   ```
+```bash
+npm install
+npm run build
+npx cap add android
+node scripts/prepare-android.mjs
+npx cap sync android
+cd android
+./gradlew assembleDebug
+cd ..
+npm run android:validate
+```
+
+The validated APK is copied to `build-outputs/app-debug.apk`.
+
+## CI
+
+Every push to `main` and manual workflow dispatch runs `.github/workflows/build.yml`. The workflow builds the Vite bundle, generates the Capacitor Android project, installs the IFIE Kotlin plugin sources, registers both native plugins, builds the debug APK, validates its package metadata and size, and uploads the APK as the `IFIE-Android-debug` artifact.
+
+## Native bridge
+
+Kotlin sources remain version-controlled under `android/native`. The CI preparation script copies them into the generated Android application package and registers the plugins with Capacitor's `BridgeActivity`.
+
+The current Android native VPN service is a DNS-configured TUN service scaffold. It does not implement a complete packet-forwarding or encrypted DNS-over-HTTPS tunnel and must not be represented as a production VPN. Android native WebView sessions are not yet embedded into the React viewport; the current UI still uses its existing iframe/reader rendering path. The APK build verifies packaging, not those unfinished browser-engine capabilities.
