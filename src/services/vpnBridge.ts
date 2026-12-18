@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 export type VpnProtocolMode = 'auto' | 'cloudflare' | 'google' | 'quad9';
 
 export interface VpnStatusSnapshot {
@@ -18,28 +19,21 @@ export interface VpnStatusSnapshot {
   autoConnect: boolean;
   lastError: string | null;
   runtimeMode: 'web-tunnel' | 'android-vpn-service';
+  dnsOnly: boolean;
 }
 
-interface CapacitorVpnWindow extends Window {
-  Capacitor?: {
-    isNativePlatform?: () => boolean;
-    getPlatform?: () => string;
-    Plugins?: {
-      IfieVpn?: {
-        getStatus(): Promise<Partial<VpnStatusSnapshot>>;
-        connect(options: { protocol: VpnProtocolMode }): Promise<Partial<VpnStatusSnapshot>>;
-        disconnect(): Promise<Partial<VpnStatusSnapshot>>;
-      };
-    };
-  };
+interface CapacitorVpnPlugin {
+  getStatus(): Promise<Partial<VpnStatusSnapshot>>;
+  connect(options: { protocol: VpnProtocolMode }): Promise<Partial<VpnStatusSnapshot>>;
+  disconnect(): Promise<Partial<VpnStatusSnapshot>>;
 }
+
+const IfieVpn = registerPlugin<CapacitorVpnPlugin>('IfieVpn');
 
 function getNativeVpnPlugin() {
-  const cap = (window as CapacitorVpnWindow).Capacitor;
-  if (cap?.isNativePlatform?.() && cap?.getPlatform?.() === 'android') {
-    return cap.Plugins?.IfieVpn;
-  }
-  return undefined;
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
+    ? IfieVpn
+    : undefined;
 }
 
 export async function fetchVpnStatus(): Promise<VpnStatusSnapshot> {
@@ -64,12 +58,13 @@ export async function fetchVpnStatus(): Promise<VpnStatusSnapshot> {
       autoConnect: Boolean(res.autoConnect),
       lastError: res.lastError ?? null,
       runtimeMode: 'android-vpn-service',
+      dnsOnly: true,
     };
   }
 
   const res = await fetch('/api/vpn/status');
   const json = (await res.json()) as VpnStatusSnapshot;
-  return { ...json, runtimeMode: 'web-tunnel' };
+  return { ...json, runtimeMode: 'web-tunnel', dnsOnly: false };
 }
 
 export async function connectVpn(options?: {
@@ -89,7 +84,7 @@ export async function connectVpn(options?: {
     body: JSON.stringify(options || {}),
   });
   const json = (await res.json()) as VpnStatusSnapshot;
-  return { ...json, runtimeMode: 'web-tunnel' };
+  return { ...json, runtimeMode: 'web-tunnel', dnsOnly: false };
 }
 
 export async function disconnectVpn(): Promise<VpnStatusSnapshot> {
@@ -116,7 +111,7 @@ export async function updateVpnSettings(patch: {
     body: JSON.stringify(patch),
   });
   const json = (await res.json()) as VpnStatusSnapshot;
-  return { ...json, runtimeMode: getNativeVpnPlugin() ? 'android-vpn-service' : 'web-tunnel' };
+  return { ...json, runtimeMode: getNativeVpnPlugin() ? 'android-vpn-service' : 'web-tunnel', dnsOnly: Boolean(getNativeVpnPlugin()) };
 }
 
 export async function testDohLookup(domain: string): Promise<{
