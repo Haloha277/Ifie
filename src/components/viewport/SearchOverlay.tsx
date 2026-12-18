@@ -16,6 +16,7 @@ export function SearchOverlay() {
   const setUiOverlay = useBrowserStore((s) => s.setUiOverlay);
   const openAiWithPrompt = useBrowserStore((s) => s.openAiWithPrompt);
   const showToast = useBrowserStore((s) => s.showToast);
+  const updateSettings = useBrowserStore((s) => s.updateSettings);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const [input, setInput] = useState('');
@@ -78,14 +79,16 @@ export function SearchOverlay() {
   const engine = SEARCH_ENGINES[settings.searchEngine] || SEARCH_ENGINES.google;
 
   return (
-    <div className="no-print fixed inset-0 z-50 bg-white dark:bg-[#0F0F12] flex flex-col animate-ifie-pop">
+    <div className="no-print fixed inset-0 z-[65] bg-white dark:bg-[#0F0F12] flex flex-col animate-ifie-pop">
       {/* Top Engine + AI Switcher Bar (Reference Frame 007 & 095) */}
-      <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
+      <div className="flex items-center justify-between gap-2 px-3 pt-[max(12px,env(safe-area-inset-top,0px))] pb-2">
         <div className="flex items-center gap-2">
-          <span className="px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-[#1E1E25] text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
+          <label className="px-2.5 h-9 rounded-lg bg-zinc-100 dark:bg-[#1E1E25] text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
             <SiteFavicon url={engine.homeUrl} size={14} />
-            <span>{engine.name}</span>
-          </span>
+            <select aria-label="Pilih search engine" value={settings.searchEngine} onChange={(event) => updateSettings({ searchEngine: event.target.value as typeof settings.searchEngine })} className="max-w-[112px] bg-transparent outline-none">
+              {Object.entries(SEARCH_ENGINES).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
+            </select>
+          </label>
           <button
             type="button"
             onClick={() => openAiWithPrompt(input.trim())}
