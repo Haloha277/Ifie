@@ -47,6 +47,7 @@ class IfieVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_DISCONNECT) {
             stopTunnel()
+            stopSelf()
             return START_NOT_STICKY
         }
 
@@ -85,7 +86,6 @@ class IfieVpnService : VpnService() {
                 .establish() ?: throw IllegalStateException("Android could not establish the DNS tunnel")
 
             vpnInterface = established
-            ParcelFileDescriptor.setBlocking(established.fileDescriptor, true)
             activeDns = dnsPrimary
             activeProtocol = protocol
             isRunning = true
