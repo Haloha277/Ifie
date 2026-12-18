@@ -83,7 +83,7 @@ export function SearchOverlay() {
       {/* Top Engine + AI Switcher Bar (Reference Frame 007 & 095) */}
       <div className="flex items-center justify-between gap-2 px-3 pt-[max(12px,env(safe-area-inset-top,0px))] pb-2">
         <div className="flex items-center gap-2">
-          <label className="px-2.5 h-9 rounded-lg bg-zinc-100 dark:bg-[#1E1E25] text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
+          <label className="px-2.5 h-11 rounded-lg bg-zinc-100 dark:bg-[#1E1E25] text-xs font-semibold text-zinc-800 dark:text-zinc-200 inline-flex items-center gap-1.5">
             <SiteFavicon url={engine.homeUrl} size={14} />
             <select aria-label="Pilih search engine" value={settings.searchEngine} onChange={(event) => updateSettings({ searchEngine: event.target.value as typeof settings.searchEngine })} className="max-w-[112px] bg-transparent outline-none">
               {Object.entries(SEARCH_ENGINES).map(([id, item]) => <option key={id} value={id}>{item.name}</option>)}
