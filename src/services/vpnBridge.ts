@@ -45,10 +45,10 @@ export async function fetchVpnStatus(): Promise<VpnStatusSnapshot> {
       connecting: false,
       protocol: res.protocol || 'auto',
       dnsResolverName: res.dnsResolverName || 'Android VpnService DNS',
-      exitIp: res.exitIp || 'Device TUN',
-      exitLocation: res.exitLocation || 'Local Device Tunnel',
+      exitIp: res.exitIp ?? null,
+      exitLocation: res.exitLocation || 'DNS-only protection',
       colo: res.colo || 'ANDROID',
-      tlsVersion: 'Android TUN',
+      tlsVersion: 'HTTPS / DoH',
       dohLatencyMs: res.dohLatencyMs ?? null,
       connectedAt: res.connectedAt ?? null,
       trackersStripped: res.trackersStripped ?? 0,
@@ -96,7 +96,7 @@ export async function disconnectVpn(): Promise<VpnStatusSnapshot> {
 
   const res = await fetch('/api/vpn/disconnect', { method: 'POST' });
   const json = (await res.json()) as VpnStatusSnapshot;
-  return { ...json, runtimeMode: 'web-tunnel' };
+  return { ...json, runtimeMode: 'web-tunnel', dnsOnly: false };
 }
 
 export async function updateVpnSettings(patch: {
