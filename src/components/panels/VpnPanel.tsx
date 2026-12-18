@@ -127,12 +127,12 @@ export function VpnPanel() {
             </button>
             <div>
               <h1 className="font-display text-xl font-bold text-zinc-900 dark:text-zinc-50">
-                IFIE VPN & Encrypted Tunnel
+                IFIE Encrypted DNS
               </h1>
               <p className="text-xs text-zinc-500">
                 {vpn?.runtimeMode === 'android-vpn-service'
-                  ? 'Android VpnService Native TUN Interface'
-                  : 'Encrypted DoH + Server Privacy Tunnel (APK VpnService Ready)'}
+                  ? 'Android DNS-only tunnel · DNS-over-HTTPS'
+                  : 'DoH diagnostic · device VPN requires Android APK'}
               </p>
             </div>
           </div>
@@ -168,12 +168,12 @@ export function VpnPanel() {
                 connected ? 'text-emerald-500' : 'text-zinc-900 dark:text-zinc-100'
               }`}
             >
-              {busy ? 'Connecting Tunnel...' : connected ? 'Protected' : 'Not Protected'}
+              {busy ? 'Connecting DNS...' : connected ? 'DNS Protected' : 'DNS Not Protected'}
             </div>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-md">
               {connected
-                ? `Traffic and DNS lookups are routed through ${vpn?.dnsResolverName} with tracking parameters stripped.`
-                : 'Enable IFIE VPN to encrypt DNS queries via DoH, strip tracking parameters, and mask direct client origin.'}
+                ? `DNS queries are forwarded through ${vpn?.dnsResolverName}. Other app traffic is not routed through IFIE.`
+                : 'Enable encrypted DNS. IFIE does not currently provide a full-device traffic VPN or hide your public IP.'}
             </p>
           </div>
 
@@ -186,20 +186,20 @@ export function VpnPanel() {
             <div className="p-3 rounded-2xl bg-zinc-100 dark:bg-[#202028]">
               <div className="text-[11px] text-zinc-500 flex items-center gap-1">
                 <Globe className="w-3 h-3" />
-                <span>Exit IP</span>
+                <span>DNS Resolver</span>
               </div>
               <div className="text-xs font-semibold font-mono-code text-zinc-900 dark:text-zinc-100 mt-1 truncate tabular-nums">
-                {connected ? vpn?.exitIp || 'Secured' : 'Direct'}
+                {connected ? vpn?.dnsResolverName || 'DoH' : 'System DNS'}
               </div>
             </div>
 
             <div className="p-3 rounded-2xl bg-zinc-100 dark:bg-[#202028]">
               <div className="text-[11px] text-zinc-500 flex items-center gap-1">
                 <Zap className="w-3 h-3" />
-                <span>Edge / Loc</span>
+                <span>Protection</span>
               </div>
               <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 mt-1 truncate">
-                {connected ? `${vpn?.exitLocation || 'Global'} (${vpn?.colo || 'EDGE'})` : 'Off'}
+                {connected ? 'DNS-only' : 'Off'}
               </div>
             </div>
 
@@ -231,7 +231,7 @@ export function VpnPanel() {
         <div className="rounded-2xl bg-white dark:bg-[#17171D] border border-zinc-200 dark:border-white/[0.08] p-5 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-2">
-              VPN DNS & Tunnel Protocol
+              Encrypted DNS Provider
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
@@ -313,7 +313,7 @@ export function VpnPanel() {
         <div className="rounded-2xl bg-white dark:bg-[#17171D] border border-zinc-200 dark:border-white/[0.08] p-5 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
             <Lock className="w-4 h-4" style={{ color: 'var(--ifie-accent)' }} />
-            <span>Verify Live Encrypted DNS (DoH)</span>
+            <span>Test Encrypted DNS (DoH)</span>
           </div>
           <form onSubmit={handleTestDns} className="flex gap-2">
             <input
@@ -362,7 +362,7 @@ export function VpnPanel() {
         <div className="p-4 rounded-2xl bg-zinc-100 dark:bg-[#17171D] border border-zinc-200 dark:border-white/[0.07] flex items-start gap-3 text-xs text-zinc-600 dark:text-zinc-400">
           <Shield className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--ifie-accent)' }} />
           <p className="leading-relaxed">
-            When converted to Android APK via Capacitor, IFIE switches automatically to <code className="font-mono-code">IfieVpnService.kt</code> (<code className="font-mono-code">android.net.VpnService</code>) for device-level encrypted TUN/DNS routing without routing loops.
+            Android mode routes only DNS requests for the selected resolver through a local TUN interface and forwards them using DNS-over-HTTPS. Normal web traffic stays on the device's regular connection; this is not a full VPN.
           </p>
         </div>
       </div>
