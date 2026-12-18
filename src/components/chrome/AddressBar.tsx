@@ -91,7 +91,7 @@ export function AddressBar({ inputRef }: AddressBarProps) {
   };
 
   return (
-    <header className="no-print relative z-30 flex items-center gap-2 px-2.5 md:px-3 py-1.5 md:py-2 bg-white dark:bg-[#16161B] border-b border-zinc-200 dark:border-white/[0.07]">
+    <header className="no-print relative z-30 flex items-center gap-2 px-2.5 md:px-3 pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-2 md:py-2 bg-white dark:bg-[#16161B] border-b border-zinc-200 dark:border-white/[0.07]">
       {/* Desktop Navigation Cluster */}
       <div className="hidden md:flex items-center gap-1 shrink-0">
         <button
