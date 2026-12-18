@@ -9,7 +9,9 @@ import {
   RotateCw,
   Sparkles,
 } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { getAndroidWebViewPlugin } from '../../engines/AndroidWebViewAdapter';
+import { isAndroidNativeRuntime } from '../../engines/EngineFactory';
 import { runEnabledExtensionInsights } from '../../services/extensionRuntime';
 import { useBrowserStore } from '../../stores/useBrowserStore';
 import { isInternalUrl } from '../../utils/url';
@@ -72,6 +74,34 @@ export function WebViewport() {
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const nativeViewportRef = useRef<HTMLDivElement>(null);
+  const nativeAndroid = isAndroidNativeRuntime();
+
+  useEffect(() => {
+    const plugin = getAndroidWebViewPlugin();
+    if (!plugin) return;
+    const tabId = activeTab.id;
+    const hide = () => void plugin.setViewport({ tabId, left: 0, top: 0, width: 0, height: 0, visible: false });
+    if (isInternalUrl(activeTab.url) || activeTab.error) {
+      hide();
+      return;
+    }
+    const host = nativeViewportRef.current;
+    if (!host) return;
+    const updateBounds = () => {
+      const rect = host.getBoundingClientRect();
+      void plugin.setViewport({ tabId, left: rect.left, top: rect.top, width: rect.width, height: rect.height, visible: rect.width > 0 && rect.height > 0 });
+    };
+    updateBounds();
+    const observer = new ResizeObserver(updateBounds);
+    observer.observe(host);
+    window.addEventListener('resize', updateBounds);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateBounds);
+      hide();
+    };
+  }, [activeTab.id, activeTab.url, activeTab.error]);
 
   const matchCount = useMemo(() => {
     if (!findQuery.trim() || !activeTab.readerData) return 0;
@@ -148,6 +178,8 @@ export function WebViewport() {
             <span className="text-emerald-600 dark:text-emerald-400 font-medium">
               Offline Snapshot
             </span>
+          ) : nativeAndroid ? (
+            <span className="text-emerald-600 dark:text-emerald-400 font-medium">Native Android WebView</span>
           ) : activeTab.frameAllowed ? (
             <span className="text-zinc-600 dark:text-zinc-300 font-medium">
               {activeTab.renderMode === 'iframe' ? 'Live Frame' : 'Safe Reader View'}
@@ -163,7 +195,7 @@ export function WebViewport() {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {activeTab.frameAllowed && activeTab.renderMode !== 'offline' && (
+          {!nativeAndroid && activeTab.frameAllowed && activeTab.renderMode !== 'offline' && (
             <button
               type="button"
               onClick={() =>
@@ -203,7 +235,12 @@ export function WebViewport() {
       </div>
 
       {/* Main Content Area */}
-      {activeTab.error && !activeTab.readerData ? (
+      <div ref={nativeViewportRef} className="flex-1 min-h-0 relative overflow-hidden">
+      {nativeAndroid ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-white dark:bg-[#111115] text-xs text-zinc-500">
+          {activeTab.isLoading ? 'Loading website…' : 'Native WebView'}
+        </div>
+      ) : activeTab.error && !activeTab.readerData ? (
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="max-w-md w-full rounded-2xl bg-zinc-50 dark:bg-[#191920] border border-zinc-200 dark:border-white/[0.08] p-6 space-y-4 text-center">
             <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
@@ -438,6 +475,7 @@ export function WebViewport() {
           </article>
         </div>
       )}
+      </div>
     </div>
   );
 }
