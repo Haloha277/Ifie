@@ -105,9 +105,11 @@ class IfieWebViewPlugin : Plugin() {
         bridge.executeOnMainThread {
             webViewManager.navigate(tabId, url, desktopMode, jsEnabled) { finalUrl, title, isHttps ->
                 val result = JSObject()
+                result.put("tabId", tabId)
                 result.put("finalUrl", finalUrl)
                 result.put("title", title)
                 result.put("isHttps", isHttps)
+                notifyListeners("navigationChanged", result)
                 call.resolve(result)
             }
         }
