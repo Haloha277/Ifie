@@ -81,6 +81,44 @@ export function WebViewport() {
   useEffect(() => {
     const plugin = getAndroidWebViewPlugin();
     if (!plugin) return;
+    let removeListener: (() => void) | undefined;
+    void plugin.addListener('navigationChanged', (event) => {
+      if (!event.tabId || !event.finalUrl) return;
+      const current = useBrowserStore.getState();
+      const tab = current.tabs.find((item) => item.id === event.tabId);
+      if (!tab || tab.url === event.finalUrl) return;
+      const nextHistory = tab.historyStack[tab.historyIndex] === event.finalUrl
+        ? tab.historyStack
+        : [...tab.historyStack.slice(0, tab.historyIndex + 1), event.finalUrl];
+      useBrowserStore.setState((state) => ({
+        tabs: state.tabs.map((item) => item.id === event.tabId ? {
+          ...item,
+          url: event.finalUrl,
+          title: event.title || event.finalUrl,
+          isHttps: event.isHttps,
+          isLoading: false,
+          loadProgress: 100,
+          historyStack: nextHistory,
+          historyIndex: nextHistory.length - 1,
+          error: undefined,
+        } : item),
+      }));
+      if (!tab.isPrivate) {
+        current.recordHistory({
+          title: event.title || event.finalUrl,
+          url: event.finalUrl,
+          type: 'web',
+        });
+      }
+    }).then((handle) => {
+      removeListener = () => { void handle.remove(); };
+    });
+    return () => removeListener?.();
+  }, []);
+
+  useEffect(() => {
+    const plugin = getAndroidWebViewPlugin();
+    if (!plugin) return;
     const tabId = activeTab.id;
     const hide = () => void plugin.setViewport({ tabId, left: 0, top: 0, width: 0, height: 0, visible: false });
     if (isInternalUrl(activeTab.url) || activeTab.error || nativeOverlayOpen) {
