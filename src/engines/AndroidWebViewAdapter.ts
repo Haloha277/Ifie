@@ -9,6 +9,7 @@ import type {
 } from './BrowserEngineAdapter';
 
 export interface IfieCapacitorWebViewPlugin {
+  setViewport(options: { tabId: string; left: number; top: number; width: number; height: number; visible: boolean }): Promise<void>;
   createTab(options: { tabId: string; isPrivate: boolean }): Promise<void>;
   destroyTab(options: { tabId: string }): Promise<void>;
   suspendTab(options: { tabId: string }): Promise<void>;
@@ -35,15 +36,17 @@ export interface IfieCapacitorWebViewPlugin {
   }): Promise<void>;
 }
 
-const IfieWebView = registerPlugin<IfieCapacitorWebViewPlugin>('IfieWebView');
+export const IfieWebView = registerPlugin<IfieCapacitorWebViewPlugin>('IfieWebView');
+
+export function getAndroidWebViewPlugin(): IfieCapacitorWebViewPlugin | undefined {
+  return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' ? IfieWebView : undefined;
+}
 
 export class AndroidWebViewAdapter implements BrowserEngineAdapter {
   readonly platform = 'android-webview' as const;
 
   private getPlugin(): IfieCapacitorWebViewPlugin | undefined {
-    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android'
-      ? IfieWebView
-      : undefined;
+    return getAndroidWebViewPlugin();
   }
 
   getCapabilities(): EngineCapabilities {
