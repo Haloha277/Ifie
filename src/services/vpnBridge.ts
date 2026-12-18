@@ -20,12 +20,14 @@ export interface VpnStatusSnapshot {
   lastError: string | null;
   runtimeMode: 'web-tunnel' | 'android-vpn-service';
   dnsOnly: boolean;
+  dnsQueries?: number;
 }
 
 interface CapacitorVpnPlugin {
   getStatus(): Promise<Partial<VpnStatusSnapshot>>;
   connect(options: { protocol: VpnProtocolMode }): Promise<Partial<VpnStatusSnapshot>>;
   disconnect(): Promise<Partial<VpnStatusSnapshot>>;
+  setProtocol(options: { protocol: VpnProtocolMode }): Promise<Partial<VpnStatusSnapshot>>;
 }
 
 const IfieVpn = registerPlugin<CapacitorVpnPlugin>('IfieVpn');
@@ -59,6 +61,7 @@ export async function fetchVpnStatus(): Promise<VpnStatusSnapshot> {
       lastError: res.lastError ?? null,
       runtimeMode: 'android-vpn-service',
       dnsOnly: true,
+      dnsQueries: res.dnsQueries ?? 0,
     };
   }
 
@@ -122,6 +125,34 @@ export async function testDohLookup(domain: string): Promise<{
   answers: Array<{ name: string; type: number; data: string; ttl: number }>;
   error?: string;
 }> {
+  const nativePlugin = getNativeVpnPlugin();
+  if (nativePlugin) {
+    const started = Date.now();
+    const status = await nativePlugin.getStatus();
+    const provider = status.protocol || 'auto';
+    const endpoint = provider === 'google'
+      ? 'https://dns.google/resolve'
+      : provider === 'quad9'
+        ? 'https://dns.quad9.net/dns-query'
+        : 'https://cloudflare-dns.com/dns-query';
+    try {
+      const response = await fetch(`${endpoint}?name=${encodeURIComponent(domain)}&type=A`, {
+        headers: { Accept: 'application/dns-json' },
+      });
+      if (!response.ok) throw new Error(`DoH HTTP ${response.status}`);
+      const payload = await response.json() as { Status?: number; Answer?: Array<{ name: string; type: number; data: string; TTL: number }> };
+      return {
+        ok: payload.Status === 0,
+        domain,
+        resolver: provider === 'google' ? 'Google DoH' : provider === 'quad9' ? 'Quad9 DoH' : 'Cloudflare DoH',
+        latencyMs: Date.now() - started,
+        answers: (payload.Answer || []).map((answer) => ({ name: answer.name, type: answer.type, data: answer.data, ttl: answer.TTL })),
+        error: payload.Status && payload.Status !== 0 ? `DNS status ${payload.Status}` : undefined,
+      };
+    } catch (error) {
+      return { ok: false, domain, resolver: 'DoH', latencyMs: Date.now() - started, answers: [], error: error instanceof Error ? error.message : 'DoH lookup failed' };
+    }
+  }
   const res = await fetch(`/api/vpn/resolve?domain=${encodeURIComponent(domain)}`);
   return (await res.json()) as {
     ok: boolean;
