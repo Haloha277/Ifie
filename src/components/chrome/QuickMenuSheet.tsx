@@ -63,7 +63,7 @@ export function QuickMenuSheet() {
     if (vpnBusy) return;
     setVpnBusy(true);
     try {
-      const next = vpn?.connected ? await disconnectVpn() : await connectVpn();
+      const next = vpn?.connected ? await disconnectVpn() : await connectVpn({ protocol: vpn?.protocol || 'auto' });
       setVpn(next);
       updateSettings({ vpnGuardEnabled: next.connected });
       showToast(
