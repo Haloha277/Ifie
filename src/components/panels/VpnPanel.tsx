@@ -218,10 +218,10 @@ export function VpnPanel() {
             <div className="p-3 rounded-2xl bg-zinc-100 dark:bg-[#202028]">
               <div className="text-[11px] text-zinc-500 flex items-center gap-1">
                 <ShieldCheck className="w-3 h-3" />
-                <span>Stripped / Data</span>
+                <span>DNS Queries</span>
               </div>
               <div className="text-xs font-semibold font-mono-code text-zinc-900 dark:text-zinc-100 mt-1 tabular-nums">
-                {vpn?.trackersStripped ?? 0} · {formatBytes(vpn?.bytesRouted ?? 0)}
+                {vpn?.dnsQueries ?? 0}
               </div>
             </div>
           </div>
@@ -260,7 +260,9 @@ export function VpnPanel() {
           </div>
 
           <div className="divide-y divide-zinc-200 dark:divide-white/[0.07]">
-            {[
+            {vpn?.runtimeMode === 'android-vpn-service' ? (
+              <p className="py-3 text-xs leading-relaxed text-zinc-500">Android mode currently protects DNS requests system-wide. Per-tab routing, search bypass, and automatic reconnect are not available in this build.</p>
+            ) : [
               {
                 key: 'privateTabsOnly' as const,
                 title: 'Use VPN for private tabs only',
