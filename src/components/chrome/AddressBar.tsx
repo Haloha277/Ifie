@@ -145,7 +145,7 @@ export function AddressBar({ inputRef }: AddressBarProps) {
       {/* Omnibox / URL Bar */}
       <form
         onSubmit={handleSubmit}
-        className={`flex items-center gap-2 flex-1 min-w-0 h-10 md:h-9 px-3 rounded-xl border transition-colors ${
+        className={`flex items-center gap-2 flex-1 min-w-0 h-12 md:h-9 px-3 rounded-xl border transition-colors ${
           focused
             ? 'bg-white dark:bg-[#22222A] border-[var(--ifie-accent)] ring-2 ring-[var(--ifie-accent)]/20'
             : 'bg-zinc-100 dark:bg-[#202027] border-zinc-200/80 dark:border-white/[0.07] hover:border-zinc-300 dark:hover:border-white/[0.15]'
@@ -258,7 +258,7 @@ export function AddressBar({ inputRef }: AddressBarProps) {
           type="button"
           onClick={() => (activeTab.isLoading ? stopTab() : void reloadTab())}
           title={activeTab.isLoading ? 'Stop' : 'Reload'}
-          className="md:hidden w-10 h-10 rounded-lg flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06] shrink-0"
+          className="md:hidden w-12 h-12 rounded-xl flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06] shrink-0"
         >
           {activeTab.isLoading ? <X className="w-4 h-4" /> : <RotateCw className="w-4 h-4" />}
         </button>
@@ -316,7 +316,7 @@ export function AddressBar({ inputRef }: AddressBarProps) {
           type="button"
           onClick={() => setUiOverlay('pageMenuOpen', true)}
           title="Page Tools & Menu"
-          className="w-10 h-10 md:w-9 md:h-9 rounded-lg flex items-center justify-center text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors shrink-0"
+          className="w-12 h-12 md:w-9 md:h-9 rounded-lg flex items-center justify-center text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors shrink-0"
           aria-label="Open page menu"
         >
           <MoreVertical className="w-4 h-4" />
