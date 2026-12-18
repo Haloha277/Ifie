@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ifie-android-${{ github.ref }}
@@ -59,6 +59,16 @@ jobs:
 
       - name: Copy and register IFIE native plugins
         run: node scripts/prepare-android.mjs
+
+      - name: Commit generated Android Gradle project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android
+          if ! git diff --cached --quiet; then
+            git commit -m "Add generated Capacitor Android project [skip ci]"
+            git push origin HEAD:main
+          fi
 
       - name: Sync Capacitor
         run: npx cap sync android
