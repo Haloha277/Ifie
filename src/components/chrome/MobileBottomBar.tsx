@@ -6,7 +6,6 @@ export function MobileBottomBar() {
   const activeTabId = useBrowserStore((s) => s.activeTabId);
   const goBack = useBrowserStore((s) => s.goBack);
   const goForward = useBrowserStore((s) => s.goForward);
-  const goHome = useBrowserStore((s) => s.goHome);
   const createTab = useBrowserStore((s) => s.createTab);
   const setUiOverlay = useBrowserStore((s) => s.setUiOverlay);
 
@@ -35,7 +34,7 @@ export function MobileBottomBar() {
         onClick={() => void goForward()}
         disabled={!canGoForward}
         aria-label="Forward"
-        className="h-11 flex items-center justify-center text-zinc-700 dark:text-zinc-200 disabled:opacity-25 active:scale-95 transition-transform"
+        className="h-12 min-w-12 flex items-center justify-center text-zinc-700 dark:text-zinc-200 disabled:opacity-25 active:scale-95 transition-transform"
       >
         <ArrowRight className="w-5 h-5" />
       </button>
