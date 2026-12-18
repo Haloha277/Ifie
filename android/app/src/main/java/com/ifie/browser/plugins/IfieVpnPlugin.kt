@@ -3,6 +3,8 @@ package com.ifie.browser.plugins
 import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.result.ActivityResult
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -13,18 +15,21 @@ import com.getcapacitor.annotation.CapacitorPlugin
 
 @CapacitorPlugin(name = "IfieVpn")
 class IfieVpnPlugin : Plugin() {
-
     private var pendingProtocol: String = "auto"
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override fun load() {
+        pendingProtocol = context.getSharedPreferences("ifie_vpn", 0).getString("protocol", "auto") ?: "auto"
+    }
 
     @PluginMethod
-    fun getStatus(call: PluginCall) {
-        val obj = JSObject().apply {
-            put("connected", IfieVpnService.isRunning)
-            put("protocol", pendingProtocol)
-            put("dnsResolverName", "Android TUN (${IfieVpnService.activeDns})")
-            put("exitIp", if (IfieVpnService.isRunning) "Android TUN Active" else null)
-        }
-        call.resolve(obj)
+    fun getStatus(call: PluginCall) { call.resolve(statusObject()) }
+
+    @PluginMethod
+    fun setProtocol(call: PluginCall) {
+        pendingProtocol = call.getString("protocol", "auto") ?: "auto"
+        context.getSharedPreferences("ifie_vpn", 0).edit().putString("protocol", pendingProtocol).apply()
+        call.resolve(statusObject())
     }
 
     @PluginMethod
@@ -36,7 +41,7 @@ class IfieVpnPlugin : Plugin() {
             return
         }
         launchVpnService(pendingProtocol)
-        getStatus(call)
+        resolveAfterServiceStart(call)
     }
 
     @ActivityCallback
@@ -44,19 +49,44 @@ class IfieVpnPlugin : Plugin() {
         if (call == null) return
         if (result.resultCode == Activity.RESULT_OK) {
             launchVpnService(pendingProtocol)
-            getStatus(call)
+            resolveAfterServiceStart(call)
         } else {
-            call.reject("Android VPN permission denied by user")
+            call.reject("Android VPN permission denied")
         }
     }
 
     @PluginMethod
     fun disconnect(call: PluginCall) {
-        val intent = Intent(context, IfieVpnService::class.java).apply {
-            action = IfieVpnService.ACTION_DISCONNECT
-        }
+        val intent = Intent(context, IfieVpnService::class.java).apply { action = IfieVpnService.ACTION_DISCONNECT }
         context.startService(intent)
-        getStatus(call)
+        mainHandler.postDelayed({ call.resolve(statusObject()) }, 250)
+    }
+
+    private fun resolveAfterServiceStart(call: PluginCall) {
+        mainHandler.postDelayed({
+            if (IfieVpnService.isRunning) call.resolve(statusObject())
+            else call.reject(IfieVpnService.lastError ?: "DNS tunnel could not be started")
+        }, 600)
+    }
+
+    private fun statusObject(): JSObject = JSObject().apply {
+        put("connected", IfieVpnService.isRunning)
+        put("protocol", if (IfieVpnService.isRunning) IfieVpnService.activeProtocol else pendingProtocol)
+        put("dnsResolverName", "DNS-over-HTTPS (" + IfieVpnService.activeDns + ")")
+        put("exitIp", null)
+        put("exitLocation", "DNS-only protection")
+        put("colo", "ANDROID")
+        put("tlsVersion", "HTTPS")
+        put("dohLatencyMs", null)
+        put("connectedAt", null)
+        put("trackersStripped", 0)
+        put("bytesRouted", 0)
+        put("privateTabsOnly", false)
+        put("bypassForSearch", false)
+        put("autoConnect", false)
+        put("lastError", IfieVpnService.lastError)
+        put("dnsOnly", true)
+        put("dnsQueries", IfieVpnService.dnsQueries)
     }
 
     private fun launchVpnService(protocol: String) {
@@ -69,6 +99,7 @@ class IfieVpnPlugin : Plugin() {
             action = IfieVpnService.ACTION_CONNECT
             putExtra(IfieVpnService.EXTRA_DNS_PRIMARY, primary)
             putExtra(IfieVpnService.EXTRA_DNS_SECONDARY, secondary)
+            putExtra(IfieVpnService.EXTRA_PROTOCOL, protocol)
         }
         context.startForegroundService(intent)
     }

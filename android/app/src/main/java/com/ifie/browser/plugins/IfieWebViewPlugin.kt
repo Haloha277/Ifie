@@ -5,6 +5,7 @@ import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.view.ViewGroup
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -22,9 +23,35 @@ class IfieWebViewPlugin : Plugin() {
     private lateinit var webViewManager: IfieWebViewManager
 
     override fun load() {
-        webViewManager = IfieWebViewManager(context, bridge.activity)
+        val contentRoot = bridge.activity.findViewById<ViewGroup>(android.R.id.content)
+        webViewManager = IfieWebViewManager(context, bridge.activity, contentRoot)
     }
 
+    @PluginMethod
+    fun setViewport(call: PluginCall) {
+        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
+        val left = (call.getDouble("left") ?: 0.0).toFloat()
+        val top = (call.getDouble("top") ?: 0.0).toFloat()
+        val width = (call.getDouble("width") ?: 0.0).toFloat()
+        val height = (call.getDouble("height") ?: 0.0).toFloat()
+        val visible = call.getBoolean("visible", false) ?: false
+        bridge.executeOnMainThread {
+            webViewManager.setViewport(tabId, left, top, width, height, visible)
+            call.resolve()
+        }
+    }
+
+    @PluginMethod
+    fun reload(call: PluginCall) {
+        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.reload(tabId); call.resolve() }
+    }
+
+    @PluginMethod
+    fun stopLoading(call: PluginCall) {
+        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.stopLoading(tabId); call.resolve() }
+    }
     @PluginMethod
     fun createTab(call: PluginCall) {
         val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
