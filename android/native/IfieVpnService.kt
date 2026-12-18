@@ -11,8 +11,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /**
  * DNS-only Android VPN. Only packets addressed to the selected DNS resolver IPs
@@ -131,7 +129,7 @@ class IfieVpnService : VpnService() {
     private fun processDnsPacket(packet: ByteArray, length: Int, protocol: String): ByteArray? {
         if (length < 28 || (packet[0].toInt() ushr 4 and 0x0f) != 4) return null
         val ipHeaderLength = (packet[0].toInt() and 0x0f) * 4
-        if (ipHeaderLength < 20 || length < ipHeaderLength + 8 || packet[9].toInt() and 0xff != 17) return null
+        if (ipHeaderLength < 20 || length < ipHeaderLength + 8 || (packet[9].toInt() and 0xff) != 17) return null
 
         val udpOffset = ipHeaderLength
         val sourcePort = unsignedShort(packet, udpOffset)
@@ -193,8 +191,8 @@ class IfieVpnService : VpnService() {
         result[8] = 64
         result[9] = 17
         for (i in 0 until 4) {
-            result[12 + i] = request[ipHeaderLength - 8 + i]
-            result[16 + i] = request[ipHeaderLength - 12 + i]
+            result[12 + i] = request[ipHeaderLength - 4 + i]
+            result[16 + i] = request[ipHeaderLength - 8 + i]
         }
         putShort(result, 10, checksum(result, 0, ipLength))
 
