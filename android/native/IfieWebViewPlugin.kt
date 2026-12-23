@@ -72,6 +72,11 @@ class IfieWebViewPlugin : Plugin() {
         val desktop = call.getBoolean("desktopMode", false) ?: false
         val js = call.getBoolean("javaScriptEnabled", true) ?: true
         bridge.executeOnMainThread {
+            val prefs = context.getSharedPreferences("ifie_userscripts", 0)
+            userscriptInjector.httpsOnly = prefs.getBoolean("enforceHttpsOnly", true)
+            userscriptInjector.routeConsoleToGmLog = prefs.getBoolean("routeConsoleToGmLog", true)
+            userscriptInjector.injectionEnabled = prefs.getBoolean("globalEnabled", true) &&
+                prefs.getBoolean("enableInjection", true)
             webViewManager.navigate(id, url, desktop, js) { finalUrl, title, isHttps ->
                 call.resolve(JSObject().put("finalUrl", finalUrl).put("title", title).put("isHttps", isHttps))
             }
