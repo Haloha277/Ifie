@@ -131,8 +131,8 @@ class IfieWebViewPlugin : Plugin() {
             val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
             val received = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
             val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-            val uriIndex = it.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
-            val localUri = if (uriIndex >= 0 && !it.isNull(uriIndex)) it.getString(uriIndex) else null
+            val localUri = if (rawStatus == DownloadManager.STATUS_SUCCESSFUL)
+                manager.getUriForDownloadedFile(downloadId)?.toString() else null
             call.resolve(JSObject().put("status", status).put("totalBytes", total)
                 .put("receivedBytes", received).put("reason", reason).put("localUri", localUri))
         }
