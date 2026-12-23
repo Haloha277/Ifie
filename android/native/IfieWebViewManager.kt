@@ -3,6 +3,7 @@ package com.ifie.browser.plugins
 import android.app.Activity
 import android.app.DownloadManager
 import android.os.Environment
+import android.os.Build
 import android.os.Message
 import android.content.Context
 import android.graphics.Bitmap
@@ -43,7 +44,7 @@ class IfieWebViewManager(
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = !isPrivate
             settings.databaseEnabled = !isPrivate
-            settings.safeBrowsingEnabled = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.allowFileAccess = false
             settings.allowContentAccess = false
