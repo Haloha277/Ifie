@@ -49,12 +49,12 @@ if (activityPath.endsWith('.kt')) {
     'import com.ifie.browser.userscript.IfieUserscriptPlugin',
   ];
   for (const line of imports) {
-    if (!activity.includes(line)) activity = activity.replace(/^(package [^\\n]+)$/m, `$1\\n\\n${line}`);
+    if (!activity.includes(line)) activity = activity.replace(/^(package [^\n]+)$/m, `$1\n\n${line}`);
   }
   if (!activity.includes('override fun onCreate(')) {
     activity = activity.replace(
-      /(class MainActivity\\s*:\\s*BridgeActivity\\(\\)\\s*\\{)/,
-      `$1\\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\\n        ${pluginRegistrations.join('\\n        ')}\\n        super.onCreate(savedInstanceState)\\n    }`
+      /(class MainActivity\s*:\s*BridgeActivity\(\)\s*\{)/,
+      `$1\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        ${pluginRegistrations.join('\n        ')}\n        super.onCreate(savedInstanceState)\n    }`
     );
   } else {
     const onCreateStart = activity.indexOf('override fun onCreate(');
@@ -62,21 +62,21 @@ if (activityPath.endsWith('.kt')) {
     if (bodyStart >= 0) {
       const body = activity.slice(bodyStart + 1);
       for (const registration of pluginRegistrations) {
-        if (!activity.includes(registration)) activity = activity.slice(0, bodyStart + 1) + `\\n        ${registration}` + activity.slice(bodyStart + 1);
+        if (!activity.includes(registration)) activity = activity.slice(0, bodyStart + 1) + `\n        ${registration}` + activity.slice(bodyStart + 1);
       }
     }
   }
 } else {
   if (!activity.includes('public void onCreate(')) {
     activity = activity.replace(
-      /(public class MainActivity extends BridgeActivity\\s*\\{)/,
-      `$1\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        ${pluginRegistrations.join('\\n        ')}\\n        super.onCreate(savedInstanceState);\\n    }`
+      /(public class MainActivity extends BridgeActivity\s*\{)/,
+      `$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        ${pluginRegistrations.join('\n        ')}\n        super.onCreate(savedInstanceState);\n    }`
     );
   } else {
     const bodyStart = activity.indexOf('{', activity.indexOf('public void onCreate('));
     if (bodyStart >= 0) {
       for (const registration of pluginRegistrations) {
-        if (!activity.includes(registration)) activity = activity.slice(0, bodyStart + 1) + `\\n        ${registration}` + activity.slice(bodyStart + 1);
+        if (!activity.includes(registration)) activity = activity.slice(0, bodyStart + 1) + `\n        ${registration}` + activity.slice(bodyStart + 1);
       }
     }
   }
