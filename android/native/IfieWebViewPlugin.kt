@@ -99,6 +99,50 @@ class IfieWebViewPlugin : Plugin() {
         val id = call.getString("tabId") ?: return call.reject("Missing tabId")
         bridge.executeOnMainThread { call.resolve(JSObject().put("didNavigate", webViewManager.goForward(id))) }
     }
+    @PluginMethod fun executeAutomationStep(call: PluginCall) {
+        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
+        val action = call.getString("action") ?: return call.reject("Missing action")
+        val permissions = call.getObject("permissions") ?: JSObject()
+        val allowed = when (action) {
+            "navigate" -> permissions.optBoolean("allowNavigate", false)
+            "read_page", "find_elements" -> permissions.optBoolean("allowRead", false)
+            "capture_snapshot" -> permissions.optBoolean("allowSnapshot", false)
+            "click_element", "type_text", "fill_form", "scroll" -> permissions.optBoolean("allowInteract", false)
+            "wait" -> true
+            else -> false
+        }
+        if (!allowed) return call.reject("Automation permission denied for $action")
+        if (action in listOf("navigate", "click_element", "type_text", "fill_form") &&
+            !(call.getBoolean("approved", false) ?: false)) {
+            return call.reject("Explicit approval is required for this action")
+        }
+        val targetUrl = call.getString("targetUrl")
+        if (action == "navigate" && targetUrl != null &&
+            !targetUrl.startsWith("https://") && !targetUrl.startsWith("http://")) {
+            return call.reject("Only HTTP and HTTPS navigation is allowed")
+        }
+        val selector = call.getString("selector")
+        val value = call.getString("value")
+        val waitMs = call.getInt("waitMs", 800) ?: 800
+        bridge.executeOnMainThread {
+            webViewManager.executeAutomationStep(tabId, action, targetUrl, selector, value, waitMs) { raw ->
+                try {
+                    val decoded = JSONTokener(raw).nextValue()
+                    val obj = if (decoded is String) JSONObject(decoded) else decoded as JSONObject
+                    val result = JSObject()
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        result.put(key, obj.get(key))
+                    }
+                    call.resolve(result)
+                } catch (e: Exception) {
+                    call.resolve(JSObject().put("ok", false).put("error", "Invalid native automation response: ${e.message}"))
+                }
+            }
+        }
+    }
+
     @PluginMethod fun downloadFile(call: PluginCall) {
         val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
         val url = call.getString("url") ?: return call.reject("Missing url")
