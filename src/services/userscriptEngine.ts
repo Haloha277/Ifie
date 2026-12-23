@@ -12,6 +12,7 @@ import {
   gmListValues,
   gmSetValue,
 } from './userscriptStorage';
+import { isAndroidNativeUserscripts, nativeUserscriptRequest } from './nativeUserscriptBridge';
 
 function decodeBase64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
@@ -26,6 +27,18 @@ export async function fetchRemoteScript(
   url: string,
   httpsOnly: boolean,
 ): Promise<{ finalUrl: string; source: string; contentType: string; size: number }> {
+  if (isAndroidNativeUserscripts()) {
+    const response = await nativeUserscriptRequest({ url, method: 'GET', responseType: 'text', httpsOnly });
+    if (!response.ok || response.status < 200 || response.status >= 300) {
+      throw new Error(response.error || `HTTP ${response.status} fetching script`);
+    }
+    return {
+      finalUrl: response.finalUrl || url,
+      source: response.responseText,
+      contentType: response.contentType || 'application/javascript',
+      size: new TextEncoder().encode(response.responseText).length,
+    };
+  }
   const res = await fetch(
     `/api/userscripts/fetch-script?url=${encodeURIComponent(url)}&httpsOnly=${String(httpsOnly)}`,
   );
@@ -52,6 +65,18 @@ export async function fetchRemoteResource(
   url: string,
   httpsOnly: boolean,
 ): Promise<{ finalUrl: string; dataUrl: string; contentType: string; size: number }> {
+  if (isAndroidNativeUserscripts()) {
+    const response = await nativeUserscriptRequest({ url, method: 'GET', responseType: 'blob', httpsOnly });
+    if (!response.ok || response.status < 200 || response.status >= 300 || !response.base64) {
+      throw new Error(response.error || `HTTP ${response.status} fetching resource`);
+    }
+    return {
+      finalUrl: response.finalUrl || url,
+      dataUrl: `data:${response.contentType || 'application/octet-stream'};base64,${response.base64}`,
+      contentType: response.contentType || 'application/octet-stream',
+      size: Math.floor(response.base64.length * 3 / 4),
+    };
+  }
   const res = await fetch(
     `/api/userscripts/fetch-resource?url=${encodeURIComponent(url)}&httpsOnly=${String(httpsOnly)}`,
   );
@@ -79,6 +104,46 @@ export async function executeGmXhr(
   httpsOnly: boolean,
 ): Promise<GmXhrResponse> {
   const responseType = details.responseType || 'text';
+
+  if (isAndroidNativeUserscripts()) {
+    details.onprogress?.({ loaded: 0, total: 0, lengthComputable: false });
+    const payload = await nativeUserscriptRequest({
+      url: details.url,
+      method: details.method || 'GET',
+      headers: details.headers,
+      data: details.data,
+      timeout: details.timeout || 10000,
+      responseType,
+      httpsOnly,
+    });
+    if (!payload.ok || payload.status < 200 || payload.status >= 400) {
+      if (payload.timedOut) details.ontimeout?.();
+      else details.onerror?.({ error: payload.error || `HTTP ${payload.status}`, status: payload.status });
+      throw new Error(payload.error || `GM_xmlhttpRequest failed (HTTP ${payload.status})`);
+    }
+    let parsedResponse: unknown = payload.responseText || '';
+    if (responseType === 'json') {
+      try { parsedResponse = JSON.parse(payload.responseText || 'null'); } catch { parsedResponse = null; }
+    } else if (responseType === 'arraybuffer' && payload.base64) {
+      parsedResponse = decodeBase64ToBytes(payload.base64).buffer;
+    } else if (responseType === 'blob' && payload.base64) {
+      parsedResponse = new Blob([decodeBase64ToBytes(payload.base64).buffer as ArrayBuffer], {
+        type: payload.contentType || 'application/octet-stream',
+      });
+    }
+    const finalResponse: GmXhrResponse = {
+      status: payload.status,
+      statusText: payload.statusText || '',
+      finalUrl: payload.finalUrl || details.url,
+      responseHeaders: payload.responseHeaders || '',
+      responseText: payload.responseText || '',
+      response: parsedResponse,
+    };
+    const byteLength = payload.base64 ? Math.floor(payload.base64.length * 3 / 4) : finalResponse.responseText.length;
+    details.onprogress?.({ loaded: byteLength, total: byteLength, lengthComputable: true });
+    details.onload?.(finalResponse);
+    return finalResponse;
+  }
 
   try {
     details.onprogress?.({ loaded: 0, total: 0, lengthComputable: false });
