@@ -1,6 +1,9 @@
 package com.ifie.browser.plugins
 
 import android.app.Activity
+import android.app.DownloadManager
+import android.os.Environment
+import android.os.Message
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
@@ -12,6 +15,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.URLUtil
 import com.ifie.browser.userscript.UserscriptInjector
 
 /**
@@ -148,9 +152,47 @@ class IfieWebViewManager(
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         } else null
         var completedForUrl: String? = null
+        webView.settings.javaScriptCanOpenWindowsAutomatically = false
+        webView.settings.setSupportMultipleWindows(true)
+        webView.setDownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, _ ->
+            try {
+                val filename = URLUtil.guessFileName(downloadUrl, contentDisposition, mimeType)
+                val request = DownloadManager.Request(android.net.Uri.parse(downloadUrl)).apply {
+                    setTitle(filename)
+                    setDescription("Downloading with IFIE Browser")
+                    setMimeType(mimeType)
+                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    addRequestHeader("User-Agent", userAgent ?: webView.settings.userAgentString.orEmpty())
+                    CookieManager.getInstance().getCookie(downloadUrl)?.let { addRequestHeader("Cookie", it) }
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+                }
+                (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                onEvent("downloadStarted", downloadUrl, filename, 0)
+            } catch (error: Exception) {
+                onEvent("downloadFailed", downloadUrl, error.message ?: "Download failed", 0)
+            }
+        }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 onEvent("loadingProgress", view?.url ?: url, view?.title ?: "", newProgress)
+            }
+            override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
+                if (!isUserGesture || resultMsg == null) return false
+                val popup = WebView(context)
+                popup.settings.javaScriptEnabled = javaScriptEnabled
+                popup.webViewClient = object : WebViewClient() {
+                    override fun onPageStarted(popupView: WebView?, popupUrl: String?, favicon: Bitmap?) {
+                        if (popupUrl != null && (popupUrl.startsWith("https://") || popupUrl.startsWith("http://"))) {
+                            onEvent("popupRequested", popupUrl, "", 0)
+                        }
+                        popupView?.stopLoading()
+                        popupView?.post { popupView.destroy() }
+                    }
+                }
+                val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+                transport.webView = popup
+                resultMsg.sendToTarget()
+                return true
             }
         }
         webView.webViewClient = object : WebViewClient() {
