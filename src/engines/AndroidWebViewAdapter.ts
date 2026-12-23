@@ -22,6 +22,7 @@ export interface IfieCapacitorWebViewPlugin {
   goBack(options: { tabId: string }): Promise<{ didNavigate: boolean }>;
   goForward(options: { tabId: string }): Promise<{ didNavigate: boolean }>;
   addListener(eventName: 'loadingProgress' | 'loadingState' | 'popupRequested' | 'downloadStarted' | 'downloadFailed', listener: (event: { url: string; title: string; progress: number }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(eventName: 'userscriptOpenTab', listener: (event: { url: string; active: boolean }) => void): Promise<{ remove(): Promise<void> }>;
   createTab(options: { tabId: string; isPrivate: boolean }): Promise<void>;
   destroyTab(options: { tabId: string }): Promise<void>;
   suspendTab(options: { tabId: string }): Promise<void>;
