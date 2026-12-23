@@ -1,3 +1,4 @@
+import { getAndroidWebViewPlugin } from '../engines/AndroidWebViewAdapter';
 import type { AutomationPermissions } from '../types/browser';
 
 export type ClientAutomationAction =
@@ -36,9 +37,24 @@ export interface AutomationExecuteResponse {
 export async function executeAutomationStep(params: {
   step: AutomationStepInput;
   activeUrl: string;
+  tabId: string;
   permissions: AutomationPermissions;
   signal?: AbortSignal;
 }): Promise<AutomationExecuteResponse> {
+  const nativePlugin = getAndroidWebViewPlugin();
+  if (nativePlugin) {
+    if (params.signal?.aborted) throw new DOMException('Stopped by user', 'AbortError');
+    return nativePlugin.executeAutomationStep({
+      tabId: params.tabId,
+      action: params.step.action,
+      targetUrl: params.step.targetUrl,
+      selector: params.step.selector,
+      value: params.step.value,
+      waitMs: params.step.waitMs,
+      approved: params.step.approved,
+      permissions: params.permissions,
+    });
+  }
   const res = await fetch('/api/automation/execute', {
     method: 'POST',
     signal: params.signal,
