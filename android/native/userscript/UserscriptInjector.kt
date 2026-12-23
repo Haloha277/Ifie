@@ -45,7 +45,7 @@ class UserscriptInjector(
                   try {
                     var bridge = window.IfieGmBridge;
                     if (!bridge || !bridge.getDocumentStartScripts) return;
-                    var scripts = JSON.parse(bridge.getDocumentStartScripts(location.href) || '[]');
+                    var scripts = JSON.parse(bridge.getDocumentStartScripts(location.href, window.self !== window.top) || '[]');
                     scripts.forEach(function(source) {
                       try { window.eval(source); }
                       catch (error) { if (bridge.log) bridge.log('native-document-start', 'error', String(error)); }
@@ -288,12 +288,12 @@ class UserscriptInjector(
         private val webView: WebView
     ) {
         @JavascriptInterface
-        fun getDocumentStartScripts(url: String): String {
+        fun getDocumentStartScripts(url: String, isFrame: Boolean): String {
             val scripts = JSONArray()
             storage.getAllScripts().filter {
                 it.id in (documentStartScriptIds[tabId] ?: emptySet()) &&
                     it.metadata.runAt == UserscriptRunAt.DOCUMENT_START &&
-                    UrlMatcher.matchesScript(it, url, isFrame = false)
+                    UrlMatcher.matchesScript(it, url, isFrame = isFrame)
             }.forEach { script ->
                 scripts.put(buildWrappedScript(script, emptyList(), JSONObject()))
                 storage.recordRun(script.id)
