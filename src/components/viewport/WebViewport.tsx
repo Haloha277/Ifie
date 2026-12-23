@@ -101,6 +101,9 @@ export function WebViewport() {
     void nativePlugin.setActiveTab({ tabId: activeTab.id }).then(updateBounds).catch(() => undefined);
     let removePopupListener: (() => void) | undefined;
     let removeUserscriptListener: (() => void) | undefined;
+    let removeLoadingListener: (() => void) | undefined;
+    let removeProgressListener: (() => void) | undefined;
+    let removeNavigationListener: (() => void) | undefined;
     void nativePlugin.addListener('popupRequested', ({ url }) => {
       if (url) createTab({ url });
     }).then((listener) => {
@@ -113,6 +116,42 @@ export function WebViewport() {
       if (disposed) void listener.remove();
       else removeUserscriptListener = () => { void listener.remove(); };
     }).catch(() => undefined);
+    void nativePlugin.addListener('loadingState', (event) => {
+      if (event.tabId !== activeTab.id) return;
+      const state = useBrowserStore.getState();
+      useBrowserStore.setState({
+        tabs: state.tabs.map((tab) => tab.id === event.tabId
+          ? { ...tab, isLoading: event.progress < 100, loadProgress: event.progress }
+          : tab),
+      });
+    }).then((listener) => {
+      if (disposed) void listener.remove();
+      else removeLoadingListener = () => { void listener.remove(); };
+    }).catch(() => undefined);
+    void nativePlugin.addListener('loadingProgress', (event) => {
+      if (event.tabId !== activeTab.id) return;
+      const state = useBrowserStore.getState();
+      useBrowserStore.setState({
+        tabs: state.tabs.map((tab) => tab.id === event.tabId
+          ? { ...tab, isLoading: event.progress < 100, loadProgress: event.progress }
+          : tab),
+      });
+    }).then((listener) => {
+      if (disposed) void listener.remove();
+      else removeProgressListener = () => { void listener.remove(); };
+    }).catch(() => undefined);
+    void nativePlugin.addListener('navigationChanged', (event) => {
+      if (event.tabId !== activeTab.id) return;
+      const state = useBrowserStore.getState();
+      useBrowserStore.setState({
+        tabs: state.tabs.map((tab) => tab.id === event.tabId
+          ? { ...tab, url: event.url, title: event.title || tab.title, isHttps: event.url.startsWith('https://'), isLoading: false, loadProgress: 100 }
+          : tab),
+      });
+    }).then((listener) => {
+      if (disposed) void listener.remove();
+      else removeNavigationListener = () => { void listener.remove(); };
+    }).catch(() => undefined);
     const element = nativeViewportRef.current;
     const observer = element && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateBounds) : null;
     if (element && observer) observer.observe(element);
@@ -124,6 +163,9 @@ export function WebViewport() {
       disposed = true;
       removePopupListener?.();
       removeUserscriptListener?.();
+      removeLoadingListener?.();
+      removeProgressListener?.();
+      removeNavigationListener?.();
       observer?.disconnect();
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('scroll', updateBounds, true);
