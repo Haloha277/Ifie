@@ -10,7 +10,8 @@ import {
   RotateCw,
   Sparkles,
 } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { getAndroidWebViewPlugin } from '../../engines/AndroidWebViewAdapter';
 import { runEnabledExtensionInsights } from '../../services/extensionRuntime';
 import { doesScriptMatchUrl } from '../../services/userscriptMatcher';
 import { useBrowserStore } from '../../stores/useBrowserStore';
@@ -78,6 +79,42 @@ export function WebViewport() {
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const nativePlugin = getAndroidWebViewPlugin();
+  const nativeViewportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!nativePlugin || isInternalUrl(activeTab.url)) return;
+    let disposed = false;
+    const updateBounds = () => {
+      const element = nativeViewportRef.current;
+      if (!element || disposed) return;
+      const rect = element.getBoundingClientRect();
+      void nativePlugin.setViewport({
+        tabId: activeTab.id,
+        left: Math.round(rect.left),
+        top: Math.round(rect.top),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+        visible: rect.width > 0 && rect.height > 0 && document.visibilityState === 'visible',
+      });
+    };
+    void nativePlugin.setActiveTab({ tabId: activeTab.id }).then(updateBounds).catch(() => undefined);
+    const element = nativeViewportRef.current;
+    const observer = element && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateBounds) : null;
+    if (element && observer) observer.observe(element);
+    window.addEventListener('resize', updateBounds);
+    window.addEventListener('scroll', updateBounds, true);
+    document.addEventListener('visibilitychange', updateBounds);
+    updateBounds();
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      window.removeEventListener('resize', updateBounds);
+      window.removeEventListener('scroll', updateBounds, true);
+      document.removeEventListener('visibilitychange', updateBounds);
+      void nativePlugin.setViewport({ tabId: activeTab.id, left: 0, top: 0, width: 0, height: 0, visible: false });
+    };
+  }, [nativePlugin, activeTab.id, activeTab.url]);
 
   const matchCount = useMemo(() => {
     if (!findQuery.trim() || !activeTab.readerData) return 0;
@@ -273,23 +310,27 @@ export function WebViewport() {
             filter: nightTintActive || activeTab.darkWebOverride ? 'brightness(0.88) contrast(1.04)' : undefined,
           }}
         >
-          <iframe
-            key={`${activeTab.id}-${activeTab.url}`}
-            src={activeTab.url}
-            title={activeTab.title}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-            referrerPolicy="no-referrer"
-            className="w-full h-full border-0 origin-top-left"
-            style={
-              activeTab.zoomLevel !== 100
-                ? {
-                    transform: `scale(${activeTab.zoomLevel / 100})`,
-                    width: `${10000 / activeTab.zoomLevel}%`,
-                    height: `${10000 / activeTab.zoomLevel}%`,
-                  }
-                : undefined
-            }
-          />
+          {nativePlugin ? (
+            <div ref={nativeViewportRef} className="w-full h-full" aria-label="Native Android WebView" />
+          ) : (
+            <iframe
+              key={`${activeTab.id}-${activeTab.url}`}
+              src={activeTab.url}
+              title={activeTab.title}
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+              referrerPolicy="no-referrer"
+              className="w-full h-full border-0 origin-top-left"
+              style={
+                activeTab.zoomLevel !== 100
+                  ? {
+                      transform: `scale(${activeTab.zoomLevel / 100})`,
+                      width: `${10000 / activeTab.zoomLevel}%`,
+                      height: `${10000 / activeTab.zoomLevel}%`,
+                    }
+                  : undefined
+              }
+            />
+          )}
         </div>
       ) : (
         /* Safe Reader / Extracted View */
