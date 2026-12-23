@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { getBrowserEngine } from '../engines/EngineFactory';
+import { getAndroidWebViewPlugin } from '../engines/AndroidWebViewAdapter';
 import { DEFAULT_EXTENSIONS } from '../services/extensionRuntime';
 import type {
   AiChatEntry,
@@ -848,6 +849,66 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => {
         writeLocalJson(STORAGE_KEYS.downloads, updated.map((d) => ({ ...d, blobUrl: undefined })));
         return { downloads: updated };
       });
+
+      const nativeDownloadPlugin = getAndroidWebViewPlugin();
+      if (nativeDownloadPlugin) {
+        try {
+          const { downloadId } = await nativeDownloadPlugin.downloadFile({
+            tabId: get().activeTabId,
+            url: cleanUrl,
+            filename: derivedName,
+          });
+          set((s) => ({
+            downloads: s.downloads.map((d) => d.id === id ? { ...d, nativeDownloadId: downloadId, status: 'queued' as const } : d),
+          }));
+          const pollNativeDownload = async (attempt = 0): Promise<void> => {
+            try {
+              const status = await nativeDownloadPlugin.getDownloadStatus({ downloadId });
+              const progress = status.totalBytes > 0
+                ? Math.min(100, Math.round((status.receivedBytes / status.totalBytes) * 100))
+                : status.status === 'completed' ? 100 : 0;
+              set((s) => ({
+                downloads: s.downloads.map((d) => d.id === id ? {
+                  ...d,
+                  status: status.status,
+                  totalBytes: Math.max(0, status.totalBytes),
+                  receivedBytes: Math.max(0, status.receivedBytes),
+                  progress,
+                  localUri: status.localUri || d.localUri,
+                  error: status.status === 'failed' ? `Android DownloadManager error ${status.reason}` : undefined,
+                } : d),
+              }));
+              if ((status.status === 'queued' || status.status === 'downloading') && attempt < 1800) {
+                setTimeout(() => { void pollNativeDownload(attempt + 1); }, 1000);
+              }
+            } catch (error) {
+              if (attempt < 5) {
+                setTimeout(() => { void pollNativeDownload(attempt + 1); }, 1500);
+              } else {
+                set((s) => ({
+                  downloads: s.downloads.map((d) => d.id === id ? {
+                    ...d,
+                    status: 'failed' as const,
+                    error: error instanceof Error ? error.message : 'Unable to query Android download',
+                  } : d),
+                }));
+              }
+            }
+          };
+          void pollNativeDownload();
+          get().showToast(`Download started: ${derivedName}`);
+        } catch (error) {
+          set((s) => ({
+            downloads: s.downloads.map((d) => d.id === id ? {
+              ...d,
+              status: 'failed' as const,
+              error: error instanceof Error ? error.message : 'Unable to start Android download',
+            } : d),
+          }));
+          get().showToast(`Download failed: ${error instanceof Error ? error.message : 'Android download error'}`);
+        }
+        return;
+      }
 
       try {
         const proxyUrl = `/api/downloads/proxy?url=${encodeURIComponent(cleanUrl)}&filename=${encodeURIComponent(derivedName)}`;
