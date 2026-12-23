@@ -123,6 +123,8 @@ export interface DownloadItem {
   error?: string;
   blobUrl?: string;
   androidIntentAction?: string;
+  nativeDownloadId?: number;
+  localUri?: string;
 }
 
 export interface OfflinePageItem {
