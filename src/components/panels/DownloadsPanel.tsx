@@ -1,6 +1,7 @@
 import { Download, ExternalLink, FileText, Film, Image, Music, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useMemo, useState } from 'react';
 import { useBrowserStore } from '../../stores/useBrowserStore';
+import { getAndroidWebViewPlugin } from '../../engines/AndroidWebViewAdapter';
 import type { DownloadCategory } from '../../types/browser';
 
 function formatBytes(bytes: number): string {
@@ -145,6 +146,16 @@ export function DownloadsPanel() {
                       >
                         <ExternalLink className="w-4 h-4" />
                       </a>
+                    )}
+                    {item.localUri && getAndroidWebViewPlugin() && (
+                      <button
+                        type="button"
+                        onClick={() => void getAndroidWebViewPlugin()?.openDownloadedFile({ uri: item.localUri!, mimeType: item.mimeType })}
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.08]"
+                        title="Open downloaded file"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </button>
                     )}
                     <button
                       type="button"
