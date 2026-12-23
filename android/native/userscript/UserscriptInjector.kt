@@ -62,6 +62,10 @@ class UserscriptInjector(
 
     fun resetTabUrlTracking(tabId: String) {
         injectedPerUrl.remove(tabId)
+    }
+
+    fun destroyTab(tabId: String) {
+        injectedPerUrl.remove(tabId)
         documentStartScriptIds.remove(tabId)
     }
 
@@ -69,6 +73,12 @@ class UserscriptInjector(
         if (!injectionEnabled) return
         resetTabUrlTracking(tabId)
         injectPhase(webView, tabId, url, UserscriptRunAt.DOCUMENT_START)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            documentStartScriptIds[tabId] = storage.getAllScripts()
+                .filter { it.enabled && it.metadata.runAt == UserscriptRunAt.DOCUMENT_START &&
+                    it.metadata.requires.isEmpty() && it.metadata.resources.isEmpty() }
+                .map { it.id }.toSet()
+        }
     }
 
     fun onPageFinished(webView: WebView, tabId: String, url: String) {
