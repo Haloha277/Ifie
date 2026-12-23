@@ -3,6 +3,7 @@ package com.ifie.browser.plugins
 import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.result.ActivityResult
@@ -101,6 +102,7 @@ class IfieVpnPlugin : Plugin() {
             putExtra(IfieVpnService.EXTRA_DNS_SECONDARY, secondary)
             putExtra(IfieVpnService.EXTRA_PROTOCOL, protocol)
         }
-        context.startForegroundService(intent)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+        else context.startService(intent)
     }
 }
