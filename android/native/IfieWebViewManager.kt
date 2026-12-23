@@ -29,7 +29,7 @@ class IfieWebViewManager(
     private val context: Context,
     private val activity: Activity,
     private val userscriptInjector: UserscriptInjector? = null,
-    private val onEvent: (String, String, String, Int) -> Unit = { _, _, _, _ -> }
+    private val onEvent: (String, String, String, String, Int) -> Unit = { _, _, _, _ -> }
 ) {
     private val tabs = mutableMapOf<String, WebView>()
     private val privateFlags = mutableMapOf<String, Boolean>()
@@ -169,14 +169,14 @@ class IfieWebViewManager(
                     setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
                 }
                 (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-                onEvent("downloadStarted", downloadUrl, filename, 0)
+                onEvent("downloadStarted", tabId, downloadUrl, filename, 0)
             } catch (error: Exception) {
-                onEvent("downloadFailed", downloadUrl, error.message ?: "Download failed", 0)
+                onEvent("downloadFailed", tabId, downloadUrl, error.message ?: "Download failed", 0)
             }
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                onEvent("loadingProgress", view?.url ?: url, view?.title ?: "", newProgress)
+                onEvent("loadingProgress", tabId, view?.url ?: url, view?.title ?: "", newProgress)
             }
             override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
                 if (!isUserGesture || resultMsg == null) return false
@@ -185,7 +185,7 @@ class IfieWebViewManager(
                 popup.webViewClient = object : WebViewClient() {
                     override fun onPageStarted(popupView: WebView?, popupUrl: String?, favicon: Bitmap?) {
                         if (popupUrl != null && (popupUrl.startsWith("https://") || popupUrl.startsWith("http://"))) {
-                            onEvent("popupRequested", popupUrl, "", 0)
+                            onEvent("popupRequested", tabId, popupUrl, "", 0)
                         }
                         popupView?.stopLoading()
                         popupView?.post { popupView.destroy() }
@@ -204,7 +204,7 @@ class IfieWebViewManager(
             }
             override fun onPageStarted(view: WebView?, startedUrl: String?, favicon: Bitmap?) {
                 navigationResolved = false
-                onEvent("loadingState", startedUrl ?: url, view?.title ?: "", 0)
+                onEvent("loadingState", tabId, startedUrl ?: url, view?.title ?: "", 0)
                 if (!isPrivate && view != null && startedUrl != null)
                     userscriptInjector?.onPageStarted(view, tabId, startedUrl)
             }
@@ -213,7 +213,7 @@ class IfieWebViewManager(
                     navigationResolved = true
                     val failedUrl = request.url.toString()
                     val message = error?.description?.toString() ?: "Page load failed"
-                    onEvent("loadingState", failedUrl, message, 100)
+                    onEvent("loadingState", tabId, failedUrl, message, 100)
                     onComplete(failedUrl, message, failedUrl.startsWith("https://"))
                 }
             }
@@ -222,7 +222,7 @@ class IfieWebViewManager(
                 if (!navigationResolved) {
                     navigationResolved = true
                     val failedUrl = error?.url ?: view?.url ?: url
-                    onEvent("loadingState", failedUrl, "SSL certificate error", 100)
+                    onEvent("loadingState", tabId, failedUrl, "SSL certificate error", 100)
                     onComplete(failedUrl, "SSL certificate error", false)
                 }
             }
@@ -232,7 +232,7 @@ class IfieWebViewManager(
                 navigationResolved = true
                 if (!isPrivate && view != null) userscriptInjector?.onPageFinished(view, tabId, finalUrl)
                 val title = view?.title ?: finalUrl
-                onEvent("navigationChanged", finalUrl, title, 100)
+                onEvent("navigationChanged", tabId, finalUrl, title, 100)
                 onComplete(finalUrl, title, finalUrl.startsWith("https://"))
             }
         }
