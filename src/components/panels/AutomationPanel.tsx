@@ -91,6 +91,7 @@ export function AutomationPanel({ embedded = false }: { embedded?: boolean }) {
           approved,
         },
         activeUrl: activeTab.url,
+        tabId: activeTab.id,
         permissions,
         signal: controller.signal,
       });
