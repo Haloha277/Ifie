@@ -68,7 +68,7 @@ class IfieWebViewManager(
         val webView = tabs.remove(tabId) ?: return
         val wasPrivate = privateFlags.remove(tabId) ?: false
         bounds.remove(tabId)
-        userscriptInjector?.resetTabUrlTracking(tabId)
+        userscriptInjector?.destroyTab(tabId)
         if (webView.parent is ViewGroup) (webView.parent as ViewGroup).removeView(webView)
         webView.stopLoading()
         if (wasPrivate) {
