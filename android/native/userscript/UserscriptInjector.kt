@@ -8,6 +8,9 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
@@ -26,22 +29,48 @@ class UserscriptInjector(
     private val executor = Executors.newCachedThreadPool()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val injectedPerUrl = mutableMapOf<String, MutableSet<String>>()
+    private val documentStartScriptIds = mutableMapOf<String, Set<String>>()
 
     fun attachBridge(webView: WebView, tabId: String) {
-        webView.addJavascriptInterface(
-            IfieGmJsBridge(tabId, webView),
-            "IfieGmBridge"
-        )
+        webView.addJavascriptInterface(IfieGmJsBridge(tabId, webView), "IfieGmBridge")
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            documentStartScriptIds[tabId] = storage.getAllScripts()
+                .filter { it.enabled && it.metadata.runAt == UserscriptRunAt.DOCUMENT_START &&
+                    it.metadata.requires.isEmpty() && it.metadata.resources.isEmpty() }
+                .map { it.id }.toSet()
+            WebViewCompat.addDocumentStartJavaScript(
+                webView,
+                """
+                (function() {
+                  try {
+                    var bridge = window.IfieGmBridge;
+                    if (!bridge || !bridge.getDocumentStartScripts) return;
+                    var scripts = JSON.parse(bridge.getDocumentStartScripts(location.href) || '[]');
+                    scripts.forEach(function(source) {
+                      try { window.eval(source); }
+                      catch (error) { if (bridge.log) bridge.log('native-document-start', 'error', String(error)); }
+                    });
+                  } catch (error) {}
+                })();
+                """.trimIndent(),
+                setOf("*")
+            )
+        } else {
+            documentStartScriptIds.remove(tabId)
+        }
     }
 
     fun resetTabUrlTracking(tabId: String) {
         injectedPerUrl.remove(tabId)
+        documentStartScriptIds.remove(tabId)
     }
 
     fun onPageStarted(webView: WebView, tabId: String, url: String) {
         if (!injectionEnabled) return
         resetTabUrlTracking(tabId)
-        injectPhase(webView, tabId, url, UserscriptRunAt.DOCUMENT_START)
+        if (documentStartScriptIds[tabId].isNullOrEmpty()) {
+            injectPhase(webView, tabId, url, UserscriptRunAt.DOCUMENT_START)
+        }
     }
 
     fun onPageFinished(webView: WebView, tabId: String, url: String) {
@@ -249,6 +278,20 @@ class UserscriptInjector(
         private val tabId: String,
         private val webView: WebView
     ) {
+        @JavascriptInterface
+        fun getDocumentStartScripts(url: String): String {
+            val scripts = JSONArray()
+            storage.getAllScripts().filter {
+                it.id in (documentStartScriptIds[tabId] ?: emptySet()) &&
+                    it.metadata.runAt == UserscriptRunAt.DOCUMENT_START &&
+                    UrlMatcher.matchesScript(it, url, isFrame = false)
+            }.forEach { script ->
+                scripts.put(buildWrappedScript(script, emptyList(), JSONObject()))
+                storage.recordRun(script.id)
+            }
+            return scripts.toString()
+        }
+
         @JavascriptInterface
         fun log(scriptId: String, level: String, message: String) {
             storage.appendLog(scriptId, level, message, null)
