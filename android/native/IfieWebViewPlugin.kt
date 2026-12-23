@@ -3,8 +3,7 @@ package com.ifie.browser.plugins
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
-import android.webkit.WebSettings
-import android.webkit.WebView
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -12,128 +11,131 @@ import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.ifie.browser.userscript.UserscriptInjector
 import com.ifie.browser.userscript.UserscriptStorage
+import org.json.JSONObject
+import org.json.JSONTokener
 
-/**
- * IfieWebViewPlugin
- * Native Capacitor bridge connecting the IFIE React UI with local Android WebView instances.
- * Matches src/engines/AndroidWebViewAdapter.ts contract.
- */
 @CapacitorPlugin(name = "IfieWebView")
 class IfieWebViewPlugin : Plugin() {
-
     private lateinit var webViewManager: IfieWebViewManager
     private lateinit var userscriptStorage: UserscriptStorage
     private lateinit var userscriptInjector: UserscriptInjector
 
     override fun load() {
         userscriptStorage = UserscriptStorage(context)
-        userscriptInjector = UserscriptInjector(
-            context = context,
-            storage = userscriptStorage,
-            onOpenTab = { url, active ->
-                val payload = JSObject().put("url", url).put("active", active)
-                notifyListeners("userscriptOpenTab", payload)
-            }
-        )
-        webViewManager = IfieWebViewManager(context, bridge.activity, userscriptInjector)
-    }
-
-    @PluginMethod
-    fun createTab(call: PluginCall) {
-        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
-        val isPrivate = call.getBoolean("isPrivate", false) ?: false
-        bridge.executeOnMainThread {
-            webViewManager.createTab(tabId, isPrivate)
-            call.resolve()
+        userscriptInjector = UserscriptInjector(context, userscriptStorage) { url, active ->
+            notifyListeners("userscriptOpenTab", JSObject().put("url", url).put("active", active))
+        }
+        webViewManager = IfieWebViewManager(context, bridge.activity, userscriptInjector) { event, url, title, progress ->
+            notifyListeners(event, JSObject().put("url", url).put("title", title).put("progress", progress))
         }
     }
 
-    @PluginMethod
-    fun destroyTab(call: PluginCall) {
-        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
-        bridge.executeOnMainThread {
-            webViewManager.destroyTab(tabId)
-            call.resolve()
-        }
+    @PluginMethod fun createTab(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.createTab(id, call.getBoolean("isPrivate", false) ?: false); call.resolve() }
     }
-
-    @PluginMethod
-    fun suspendTab(call: PluginCall) {
-        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
-        bridge.executeOnMainThread {
-            webViewManager.suspendTab(tabId)
-            call.resolve()
-        }
+    @PluginMethod fun destroyTab(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.destroyTab(id); call.resolve() }
     }
-
-    @PluginMethod
-    fun resumeTab(call: PluginCall) {
-        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
-        bridge.executeOnMainThread {
-            webViewManager.resumeTab(tabId)
-            call.resolve()
-        }
+    @PluginMethod fun suspendTab(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.suspendTab(id); call.resolve() }
     }
-
-    @PluginMethod
-    fun navigate(call: PluginCall) {
-        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
+    @PluginMethod fun resumeTab(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.resumeTab(id); call.resolve() }
+    }
+    @PluginMethod fun setActiveTab(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.setActiveTab(id); call.resolve() }
+    }
+    @PluginMethod fun setViewport(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        val left = call.getInt("left", 0) ?: 0
+        val top = call.getInt("top", 0) ?: 0
+        val width = call.getInt("width", 0) ?: 0
+        val height = call.getInt("height", 0) ?: 0
+        val visible = call.getBoolean("visible", true) ?: true
+        bridge.executeOnMainThread { webViewManager.setBounds(id, left, top, width, height, visible); call.resolve() }
+    }
+    @PluginMethod fun navigate(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
         val url = call.getString("url") ?: return call.reject("Missing url")
-        val desktopMode = call.getBoolean("desktopMode", false) ?: false
-        val jsEnabled = call.getBoolean("javaScriptEnabled", true) ?: true
-
         val parsed = Uri.parse(url)
-        if (parsed.scheme != "http" && parsed.scheme != "https") {
-            call.reject("Only HTTP and HTTPS protocols are allowed")
-            return
-        }
-
+        if (parsed.scheme != "http" && parsed.scheme != "https") return call.reject("Only HTTP and HTTPS protocols are allowed")
+        val desktop = call.getBoolean("desktopMode", false) ?: false
+        val js = call.getBoolean("javaScriptEnabled", true) ?: true
         bridge.executeOnMainThread {
-            webViewManager.navigate(tabId, url, desktopMode, jsEnabled) { finalUrl, title, isHttps ->
-                val result = JSObject()
-                result.put("finalUrl", finalUrl)
-                result.put("title", title)
-                result.put("isHttps", isHttps)
-                call.resolve(result)
+            webViewManager.navigate(id, url, desktop, js) { finalUrl, title, isHttps ->
+                call.resolve(JSObject().put("finalUrl", finalUrl).put("title", title).put("isHttps", isHttps))
             }
         }
     }
-
-    @PluginMethod
-    fun setZoom(call: PluginCall) {
-        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
+    @PluginMethod fun reload(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.reload(id); call.resolve() }
+    }
+    @PluginMethod fun stopLoading(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { webViewManager.stopLoading(id); call.resolve() }
+    }
+    @PluginMethod fun goBack(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { call.resolve(JSObject().put("didNavigate", webViewManager.goBack(id))) }
+    }
+    @PluginMethod fun goForward(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
+        bridge.executeOnMainThread { call.resolve(JSObject().put("didNavigate", webViewManager.goForward(id))) }
+    }
+    @PluginMethod fun setZoom(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
         val zoom = call.getInt("zoomLevel", 100) ?: 100
+        bridge.executeOnMainThread { webViewManager.setZoom(id, zoom); call.resolve() }
+    }
+    @PluginMethod fun extractPageContent(call: PluginCall) {
+        val id = call.getString("tabId") ?: return call.reject("Missing tabId")
         bridge.executeOnMainThread {
-            webViewManager.setZoom(tabId, zoom)
-            call.resolve()
+            webViewManager.extractPageContent(id) { raw ->
+                try {
+                    val decoded = JSONTokener(raw ?: "null").nextValue()
+                    val obj = if (decoded is String) JSONObject(decoded) else decoded as JSONObject
+                    val text = obj.optString("textContent")
+                    val headings = JSArray()
+                    val paragraphs = JSArray()
+                    val links = JSArray()
+                    val forms = JSArray()
+                    val result = JSObject().apply {
+                        put("url", obj.optString("url")); put("title", obj.optString("title"))
+                        put("description", obj.optString("description")); put("contentType", "text/html")
+                        put("frameAllowed", true); put("headings", headings); put("paragraphs", paragraphs)
+                        put("links", links); put("forms", forms); put("textContent", text)
+                        put("wordCount", text.trim().split(Regex("\\s+")).count { it.isNotBlank() })
+                        put("readingTimeMinutes", maxOf(1, text.trim().split(Regex("\\s+")).size / 200))
+                    }
+                    call.resolve(result)
+                } catch (e: Exception) { call.reject("Unable to extract page content: ${e.message}") }
+            }
         }
     }
-
-    @PluginMethod
-    fun clearBrowsingData(call: PluginCall) {
+    @PluginMethod fun clearBrowsingData(call: PluginCall) {
         val cookies = call.getBoolean("cookies", true) ?: true
         val cache = call.getBoolean("cache", true) ?: true
         bridge.executeOnMainThread {
-            if (cookies) {
-                CookieManager.getInstance().removeAllCookies(null)
-                CookieManager.getInstance().flush()
-            }
-            if (cache) {
-                webViewManager.clearAllCaches()
-            }
+            if (cookies) { CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush() }
+            if (cache) webViewManager.clearAllCaches()
             call.resolve()
         }
     }
-
-    @PluginMethod
-    fun openDownloadedFile(call: PluginCall) {
-        val uriString = call.getString("uri") ?: return call.reject("Missing file uri")
-        val mimeType = call.getString("mimeType", "*/*") ?: "*/*"
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse(uriString), mimeType)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-        call.resolve()
+    @PluginMethod fun openDownloadedFile(call: PluginCall) {
+        val uri = call.getString("uri") ?: return call.reject("Missing file uri")
+        val mime = call.getString("mimeType", "*/*") ?: "*/*"
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse(uri), mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            call.resolve()
+        } catch (e: Exception) { call.reject("Unable to open downloaded file: ${e.message}") }
     }
 }
