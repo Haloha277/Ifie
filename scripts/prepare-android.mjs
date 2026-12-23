@@ -30,19 +30,56 @@ const activityPath = activityCandidates.find(existsSync);
 if (!activityPath) throw new Error('Capacitor MainActivity was not found in the expected package.');
 
 let activity = await readFile(activityPath, 'utf8');
+const pluginRegistrations = activityPath.endsWith('.kt')
+  ? [
+      'registerPlugin(IfieWebViewPlugin::class.java)',
+      'registerPlugin(IfieVpnPlugin::class.java)',
+      'registerPlugin(IfieUserscriptPlugin::class.java)',
+    ]
+  : [
+      'registerPlugin(com.ifie.browser.plugins.IfieWebViewPlugin.class);',
+      'registerPlugin(com.ifie.browser.plugins.IfieVpnPlugin.class);',
+      'registerPlugin(com.ifie.browser.userscript.IfieUserscriptPlugin.class);',
+    ];
+
 if (activityPath.endsWith('.kt')) {
-  if (!activity.includes('registerPlugin(IfieWebViewPlugin::class.java)')) {
-    activity = activity.replace(
-      /class MainActivity\s*:\s*BridgeActivity\(\)\s*\{/,
-      'class MainActivity : BridgeActivity() {\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(IfieWebViewPlugin::class.java)\n        registerPlugin(IfieVpnPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }'
-    );
-    activity = activity.replace(/^package ([^\n]+)$/m, '$&\n\nimport com.ifie.browser.plugins.IfieWebViewPlugin\nimport com.ifie.browser.plugins.IfieVpnPlugin\nimport com.ifie.browser.userscript.IfieUserscriptPlugin');
+  const imports = [
+    'import com.ifie.browser.plugins.IfieWebViewPlugin',
+    'import com.ifie.browser.plugins.IfieVpnPlugin',
+    'import com.ifie.browser.userscript.IfieUserscriptPlugin',
+  ];
+  for (const line of imports) {
+    if (!activity.includes(line)) activity = activity.replace(/^(package [^\\n]+)$/m, `$1\\n\\n${line}`);
   }
-} else if (!activity.includes('IfieWebViewPlugin.class')) {
-  activity = activity.replace(
-    /public class MainActivity extends BridgeActivity\s*\{/,
-    'public class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(com.ifie.browser.plugins.IfieWebViewPlugin.class);\n        registerPlugin(com.ifie.browser.plugins.IfieVpnPlugin.class);\n        super.onCreate(savedInstanceState);\n    }'
-  );
+  if (!activity.includes('override fun onCreate(')) {
+    activity = activity.replace(
+      /(class MainActivity\\s*:\\s*BridgeActivity\\(\\)\\s*\\{)/,
+      `$1\\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\\n        ${pluginRegistrations.join('\\n        ')}\\n        super.onCreate(savedInstanceState)\\n    }`
+    );
+  } else {
+    const onCreateStart = activity.indexOf('override fun onCreate(');
+    const bodyStart = activity.indexOf('{', onCreateStart);
+    if (bodyStart >= 0) {
+      const body = activity.slice(bodyStart + 1);
+      for (const registration of pluginRegistrations) {
+        if (!activity.includes(registration)) activity = activity.slice(0, bodyStart + 1) + `\\n        ${registration}` + activity.slice(bodyStart + 1);
+      }
+    }
+  }
+} else {
+  if (!activity.includes('public void onCreate(')) {
+    activity = activity.replace(
+      /(public class MainActivity extends BridgeActivity\\s*\\{)/,
+      `$1\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        ${pluginRegistrations.join('\\n        ')}\\n        super.onCreate(savedInstanceState);\\n    }`
+    );
+  } else {
+    const bodyStart = activity.indexOf('{', activity.indexOf('public void onCreate('));
+    if (bodyStart >= 0) {
+      for (const registration of pluginRegistrations) {
+        if (!activity.includes(registration)) activity = activity.slice(0, bodyStart + 1) + `\\n        ${registration}` + activity.slice(bodyStart + 1);
+      }
+    }
+  }
 }
 await writeFile(activityPath, activity);
 
