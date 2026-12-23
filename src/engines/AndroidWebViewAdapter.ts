@@ -10,9 +10,9 @@ import type {
 
 export interface NativeWebViewNavigationEvent {
   tabId: string;
-  finalUrl: string;
+  url: string;
   title: string;
-  isHttps: boolean;
+  progress: number;
 }
 
 export interface IfieCapacitorWebViewPlugin {
@@ -21,7 +21,7 @@ export interface IfieCapacitorWebViewPlugin {
   setActiveTab(options: { tabId: string }): Promise<void>;
   goBack(options: { tabId: string }): Promise<{ didNavigate: boolean }>;
   goForward(options: { tabId: string }): Promise<{ didNavigate: boolean }>;
-  addListener(eventName: 'loadingProgress' | 'loadingState' | 'popupRequested' | 'downloadStarted' | 'downloadFailed', listener: (event: { url: string; title: string; progress: number }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(eventName: 'loadingProgress' | 'loadingState' | 'popupRequested' | 'downloadStarted' | 'downloadFailed', listener: (event: NativeWebViewNavigationEvent) => void): Promise<{ remove(): Promise<void> }>;
   addListener(eventName: 'userscriptOpenTab', listener: (event: { url: string; active: boolean }) => void): Promise<{ remove(): Promise<void> }>;
   createTab(options: { tabId: string; isPrivate: boolean }): Promise<void>;
   destroyTab(options: { tabId: string }): Promise<void>;
