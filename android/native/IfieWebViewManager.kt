@@ -5,6 +5,8 @@ import android.app.DownloadManager
 import android.os.Environment
 import android.os.Build
 import android.os.Message
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
 import android.graphics.Bitmap
 import android.view.View
@@ -234,6 +236,65 @@ class IfieWebViewManager(
         val view = tabs[tabId]
         if (view == null) { callback(null); return }
         view.evaluateJavascript("(function(){return JSON.stringify({url:location.href,title:document.title,description:document.querySelector('meta[name=description]')?.content||'',textContent:document.body?.innerText||'',html:document.documentElement?.outerHTML||''})})()") { callback(it) }
+    }
+
+    fun executeAutomationStep(
+        tabId: String,
+        action: String,
+        targetUrl: String?,
+        selector: String?,
+        value: String?,
+        waitMs: Int,
+        callback: (String) -> Unit
+    ) {
+        val view = tabs[tabId]
+        if (view == null) { callback("""{"ok":false,"error":"Active WebView not found"}"""); return }
+        if (action == "navigate") {
+            val destination = targetUrl ?: value
+            if (destination.isNullOrBlank() || (!destination.startsWith("https://") && !destination.startsWith("http://"))) {
+                callback("""{"ok":false,"error":"Only HTTP and HTTPS navigation is allowed"}""")
+                return
+            }
+            navigate(tabId, destination, false, true) { finalUrl, title, _ ->
+                callback(org.json.JSONObject().put("ok", true).put("summary", "Navigated to $title").put("data", org.json.JSONObject().put("url", finalUrl)).toString())
+            }
+            return
+        }
+        if (action == "wait") {
+            Handler(Looper.getMainLooper()).postDelayed({
+                callback(org.json.JSONObject().put("ok", true).put("summary", "Waited ${waitMs.coerceIn(0, 30000)} ms").toString())
+            }, waitMs.coerceIn(0, 30000).toLong())
+            return
+        }
+
+        val selectorJs = org.json.JSONObject.quote(selector ?: "")
+        val valueJs = org.json.JSONObject.quote(value ?: "")
+        val script = when (action) {
+            "read_page" -> """
+                (function(){return JSON.stringify({ok:true,summary:'Read page content',data:{url:location.href,title:document.title,textContent:(document.body&&document.body.innerText||'').slice(0,100000)}})})()
+            """.trimIndent()
+            "find_elements" -> """
+                (function(){try{var a=Array.from(document.querySelectorAll($selectorJs)).slice(0,100).map(function(e){return {tagName:e.tagName,text:(e.innerText||e.textContent||'').trim().slice(0,500),href:e.href||null,id:e.id||null,ariaLabel:e.getAttribute('aria-label')||null}});return JSON.stringify({ok:true,summary:'Found '+a.length+' elements',data:a})}catch(e){return JSON.stringify({ok:false,error:String(e)})}})()
+            """.trimIndent()
+            "capture_snapshot" -> """
+                (function(){return JSON.stringify({ok:true,summary:'Captured page snapshot',data:{url:location.href,title:document.title,textContent:(document.body&&document.body.innerText||'').slice(0,100000),html:(document.documentElement&&document.documentElement.outerHTML||'').slice(0,150000)}})})()
+            """.trimIndent()
+            "click_element" -> """
+                (function(){try{var e=document.querySelector($selectorJs);if(!e)return JSON.stringify({ok:false,error:'Element not found'});if(e.closest('form')&&e.closest('form').querySelector('input[type=password],input[autocomplete*=one-time-code],[name*=captcha]'))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Interaction with authentication or CAPTCHA forms is blocked'});if(e.matches('input[type=password],input[autocomplete*=one-time-code],[name*=captcha]'))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Protected input interaction is blocked'});var href=e.closest('a')&&e.closest('a').href;e.click();return JSON.stringify({ok:true,summary:'Clicked element',data:href?{navigateTo:href}:{}})}catch(e){return JSON.stringify({ok:false,error:String(e)})}})()
+            """.trimIndent()
+            "type_text" -> """
+                (function(){try{var e=document.querySelector($selectorJs);if(!e)return JSON.stringify({ok:false,error:'Element not found'});var t=(e.type||'').toLowerCase(),n=(e.name||e.id||'').toLowerCase(),a=(e.getAttribute('autocomplete')||'').toLowerCase();if(t==='password'||a.includes('one-time-code')||/password|passwd|otp|2fa|captcha|token/.test(n))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Password, OTP, 2FA and CAPTCHA fields are blocked'});e.focus();if('value' in e)e.value=$valueJs;else e.textContent=$valueJs;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return JSON.stringify({ok:true,summary:'Text entered'})}catch(e){return JSON.stringify({ok:false,error:String(e)})}})()
+            """.trimIndent()
+            "fill_form" -> """
+                (function(){try{var fields=JSON.parse($valueJs||'{}'),filled=0;for(var s in fields){var e=document.querySelector(s);if(!e)continue;var t=(e.type||'').toLowerCase(),n=(e.name||e.id||'').toLowerCase(),a=(e.getAttribute('autocomplete')||'').toLowerCase();if(t==='password'||a.includes('one-time-code')||/password|passwd|otp|2fa|captcha|token/.test(n))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Protected authentication fields are blocked'});if('value' in e)e.value=String(fields[s]);else e.textContent=String(fields[s]);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));filled++;}return JSON.stringify({ok:true,summary:'Filled '+filled+' fields'})}catch(e){return JSON.stringify({ok:false,error:String(e)})}})()
+            """.trimIndent()
+            "scroll" -> """
+                (function(){var amount=Number($valueJs)||600;window.scrollBy({top:amount,behavior:'smooth'});return JSON.stringify({ok:true,summary:'Scrolled viewport'})})()
+            """.trimIndent()
+            else -> null
+        }
+        if (script == null) { callback("""{"ok":false,"error":"Unsupported automation action"}"""); return }
+        view.evaluateJavascript(script) { raw -> callback(raw ?: "null") }
     }
 
     fun downloadFile(tabId: String, url: String, filename: String): Long {
