@@ -1,5 +1,6 @@
 package com.ifie.browser.plugins
 
+import android.app.DownloadManager
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
@@ -98,6 +99,45 @@ class IfieWebViewPlugin : Plugin() {
         val id = call.getString("tabId") ?: return call.reject("Missing tabId")
         bridge.executeOnMainThread { call.resolve(JSObject().put("didNavigate", webViewManager.goForward(id))) }
     }
+    @PluginMethod fun downloadFile(call: PluginCall) {
+        val tabId = call.getString("tabId") ?: return call.reject("Missing tabId")
+        val url = call.getString("url") ?: return call.reject("Missing url")
+        val filename = call.getString("filename") ?: "download"
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return call.reject("Only HTTP and HTTPS downloads are allowed")
+        bridge.executeOnMainThread {
+            try {
+                val downloadId = webViewManager.downloadFile(tabId, url, filename)
+                call.resolve(JSObject().put("downloadId", downloadId))
+            } catch (e: Exception) {
+                call.reject("Unable to start download: ${e.message}")
+            }
+        }
+    }
+
+    @PluginMethod fun getDownloadStatus(call: PluginCall) {
+        val downloadId = call.getLong("downloadId") ?: return call.reject("Missing downloadId")
+        val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager
+        val cursor = manager.query(DownloadManager.Query().setFilterById(downloadId))
+        cursor.use {
+            if (!it.moveToFirst()) return call.reject("Download not found")
+            val rawStatus = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+            val status = when (rawStatus) {
+                DownloadManager.STATUS_PENDING, DownloadManager.STATUS_PAUSED -> "queued"
+                DownloadManager.STATUS_RUNNING -> "downloading"
+                DownloadManager.STATUS_SUCCESSFUL -> "completed"
+                DownloadManager.STATUS_FAILED -> "failed"
+                else -> "failed"
+            }
+            val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+            val received = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+            val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+            val uriIndex = it.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+            val localUri = if (uriIndex >= 0 && !it.isNull(uriIndex)) it.getString(uriIndex) else null
+            call.resolve(JSObject().put("status", status).put("totalBytes", total)
+                .put("receivedBytes", received).put("reason", reason).put("localUri", localUri))
+        }
+    }
+
     @PluginMethod fun setZoom(call: PluginCall) {
         val id = call.getString("tabId") ?: return call.reject("Missing tabId")
         val zoom = call.getInt("zoomLevel", 100) ?: 100
