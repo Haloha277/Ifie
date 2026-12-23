@@ -396,6 +396,13 @@ class UserscriptInjector(
                       var respVal = p.responseText;
                       if (d.responseType === 'json') {
                         try { respVal = JSON.parse(p.responseText || 'null'); } catch(e) { respVal = null; }
+                      } else if ((d.responseType === 'arraybuffer' || d.responseType === 'blob') && p.base64) {
+                        var binary = atob(p.base64);
+                        var bytes = new Uint8Array(binary.length);
+                        for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                        respVal = d.responseType === 'blob'
+                          ? new Blob([bytes], { type: p.contentType || 'application/octet-stream' })
+                          : bytes.buffer;
                       }
                       if (d.onload) d.onload({
                         status: p.status,
