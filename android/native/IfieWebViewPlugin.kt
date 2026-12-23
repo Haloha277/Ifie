@@ -30,8 +30,8 @@ class IfieWebViewPlugin : Plugin() {
         userscriptInjector.routeConsoleToGmLog = userscriptPrefs.getBoolean("routeConsoleToGmLog", true)
         userscriptInjector.injectionEnabled = userscriptPrefs.getBoolean("globalEnabled", true) &&
             userscriptPrefs.getBoolean("enableInjection", true)
-        webViewManager = IfieWebViewManager(context, bridge.activity, userscriptInjector) { event, url, title, progress ->
-            notifyListeners(event, JSObject().put("url", url).put("title", title).put("progress", progress))
+        webViewManager = IfieWebViewManager(context, bridge.activity, userscriptInjector) { event, tabId, url, title, progress ->
+            notifyListeners(event, JSObject().put("tabId", tabId).put("url", url).put("title", title).put("progress", progress))
         }
     }
 
