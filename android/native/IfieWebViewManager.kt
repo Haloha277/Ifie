@@ -57,7 +57,6 @@ class IfieWebViewManager(
         val density = context.resources.displayMetrics.density
         val initial = FrameLayout.LayoutParams(1, 1)
         contentRoot.addView(webView, initial)
-        webView.tag = density
         tabs[tabId] = webView
         privateFlags[tabId] = isPrivate
         if (activeTabId == null) activeTabId = tabId
@@ -83,7 +82,7 @@ class IfieWebViewManager(
 
     fun setBounds(tabId: String, left: Int, top: Int, width: Int, height: Int, visible: Boolean) {
         val webView = tabs[tabId] ?: return
-        bounds[tabId] = intArrayOf(left, top, width.coerceAtLeast(0), height.coerceAtLeast(0))
+        bounds[tabId] = intArrayOf(left, top, width.coerceAtLeast(0), height.coerceAtLeast(0), if (visible) 1 else 0)
         if (visible && activeTabId == tabId && width > 0 && height > 0) {
             val density = context.resources.displayMetrics.density
             val bridgeLocation = IntArray(2)
@@ -119,7 +118,7 @@ class IfieWebViewManager(
     private fun applyVisibility() {
         tabs.forEach { (id, view) ->
             val b = bounds[id]
-            val shouldShow = id == activeTabId && b != null && b[2] > 0 && b[3] > 0
+            val shouldShow = id == activeTabId && b != null && b[2] > 0 && b[3] > 0 && b[4] == 1
             view.visibility = if (shouldShow) View.VISIBLE else View.GONE
             if (shouldShow && b != null) setBounds(id, b[0], b[1], b[2], b[3], true)
         }
