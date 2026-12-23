@@ -25,6 +25,18 @@ class IfieUserscriptPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun setSettings(call: PluginCall) {
+        val prefs = context.getSharedPreferences("ifie_userscripts", 0)
+        prefs.edit()
+            .putBoolean("globalEnabled", call.getBoolean("globalEnabled", true) ?: true)
+            .putBoolean("enableInjection", call.getBoolean("enableInjection", true) ?: true)
+            .putBoolean("enforceHttpsOnly", call.getBoolean("enforceHttpsOnly", true) ?: true)
+            .putBoolean("routeConsoleToGmLog", call.getBoolean("routeConsoleToGmLog", true) ?: true)
+            .apply()
+        call.resolve()
+    }
+
+    @PluginMethod
     fun listScripts(call: PluginCall) {
         val arr = JSArray()
         storage.getAllScripts().forEach { s ->
