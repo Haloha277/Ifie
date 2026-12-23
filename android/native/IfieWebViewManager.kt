@@ -31,7 +31,7 @@ class IfieWebViewManager(
     private val context: Context,
     private val activity: Activity,
     private val userscriptInjector: UserscriptInjector? = null,
-    private val onEvent: (String, String, String, String, Int) -> Unit = { _, _, _, _ -> }
+    private val onEvent: (String, String, String, String, Int) -> Unit = { _, _, _, _, _ -> }
 ) {
     private val tabs = mutableMapOf<String, WebView>()
     private val privateFlags = mutableMapOf<String, Boolean>()
