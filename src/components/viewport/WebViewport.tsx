@@ -100,11 +100,18 @@ export function WebViewport() {
     };
     void nativePlugin.setActiveTab({ tabId: activeTab.id }).then(updateBounds).catch(() => undefined);
     let removePopupListener: (() => void) | undefined;
+    let removeUserscriptListener: (() => void) | undefined;
     void nativePlugin.addListener('popupRequested', ({ url }) => {
       if (url) createTab({ url });
     }).then((listener) => {
       if (disposed) void listener.remove();
       else removePopupListener = () => { void listener.remove(); };
+    }).catch(() => undefined);
+    void nativePlugin.addListener('userscriptOpenTab', ({ url, active }) => {
+      if (url) createTab({ url, background: !active });
+    }).then((listener) => {
+      if (disposed) void listener.remove();
+      else removeUserscriptListener = () => { void listener.remove(); };
     }).catch(() => undefined);
     const element = nativeViewportRef.current;
     const observer = element && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateBounds) : null;
@@ -116,6 +123,7 @@ export function WebViewport() {
     return () => {
       disposed = true;
       removePopupListener?.();
+      removeUserscriptListener?.();
       observer?.disconnect();
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('scroll', updateBounds, true);
