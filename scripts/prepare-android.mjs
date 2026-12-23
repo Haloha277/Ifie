@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -7,14 +7,19 @@ const androidRoot = path.join(root, 'android');
 const appRoot = path.join(androidRoot, 'app');
 const javaRoot = path.join(appRoot, 'src/main/java/com/ifie/browser');
 const pluginRoot = path.join(javaRoot, 'plugins');
+const userscriptRoot = path.join(javaRoot, 'userscript');
 
 if (!existsSync(path.join(appRoot, 'build.gradle'))) {
   throw new Error('Capacitor Android project was not generated. Run npx cap add android first.');
 }
 
 await mkdir(pluginRoot, { recursive: true });
+await mkdir(userscriptRoot, { recursive: true });
 for (const name of ['IfieWebViewPlugin.kt', 'IfieWebViewManager.kt', 'IfieVpnPlugin.kt', 'IfieVpnService.kt']) {
   await copyFile(path.join(root, 'android/native', name), path.join(pluginRoot, name));
+}
+for (const name of await readdir(path.join(root, 'android/native/userscript'))) {
+  if (name.endsWith('.kt')) await copyFile(path.join(root, 'android/native/userscript', name), path.join(userscriptRoot, name));
 }
 
 const activityCandidates = [
@@ -31,7 +36,7 @@ if (activityPath.endsWith('.kt')) {
       /class MainActivity\s*:\s*BridgeActivity\(\)\s*\{/,
       'class MainActivity : BridgeActivity() {\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(IfieWebViewPlugin::class.java)\n        registerPlugin(IfieVpnPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }'
     );
-    activity = activity.replace(/^package ([^\n]+)$/m, '$&\n\nimport com.ifie.browser.plugins.IfieWebViewPlugin\nimport com.ifie.browser.plugins.IfieVpnPlugin');
+    activity = activity.replace(/^package ([^\n]+)$/m, '$&\n\nimport com.ifie.browser.plugins.IfieWebViewPlugin\nimport com.ifie.browser.plugins.IfieVpnPlugin\nimport com.ifie.browser.userscript.IfieUserscriptPlugin');
   }
 } else if (!activity.includes('IfieWebViewPlugin.class')) {
   activity = activity.replace(
@@ -85,6 +90,9 @@ if (!gradle.includes('kotlin-android') && !gradle.includes('org.jetbrains.kotlin
       "$&\napply plugin: 'kotlin-android'"
     );
   }
+}
+if (!gradle.includes('androidx.webkit:webkit')) {
+  gradle = gradle.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'androidx.webkit:webkit:1.14.0'");
 }
 if (!gradle.includes('androidx.core:core-ktx')) {
   gradle = gradle.replace(/dependencies\s*\{/, "dependencies {\n    implementation 'androidx.core:core-ktx:1.15.0'");
