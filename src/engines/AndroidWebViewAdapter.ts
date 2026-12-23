@@ -42,6 +42,8 @@ export interface IfieCapacitorWebViewPlugin {
   reload(options: { tabId: string }): Promise<void>;
   stopLoading(options: { tabId: string }): Promise<void>;
   setZoom(options: { tabId: string; zoomLevel: number }): Promise<void>;
+  downloadFile(options: { tabId: string; url: string; filename: string }): Promise<{ downloadId: number }>;
+  getDownloadStatus(options: { downloadId: number }): Promise<{ status: 'queued' | 'downloading' | 'completed' | 'failed'; totalBytes: number; receivedBytes: number; reason: number; localUri?: string | null }>;
   clearBrowsingData(options: {
     cookies: boolean;
     cache: boolean;
