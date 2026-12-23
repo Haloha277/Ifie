@@ -83,7 +83,7 @@ export function WebViewport() {
   const nativeViewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!nativePlugin || isInternalUrl(activeTab.url)) return;
+    if (!nativePlugin || isInternalUrl(activeTab.url) || activeTab.renderMode !== 'iframe' || !activeTab.frameAllowed || Boolean(activeTab.error)) return;
     let disposed = false;
     const updateBounds = () => {
       const element = nativeViewportRef.current;
@@ -122,7 +122,7 @@ export function WebViewport() {
       document.removeEventListener('visibilitychange', updateBounds);
       void nativePlugin.setViewport({ tabId: activeTab.id, left: 0, top: 0, width: 0, height: 0, visible: false });
     };
-  }, [nativePlugin, activeTab.id, activeTab.url]);
+  }, [nativePlugin, activeTab.id, activeTab.url, activeTab.renderMode, activeTab.frameAllowed, activeTab.error]);
 
   const matchCount = useMemo(() => {
     if (!findQuery.trim() || !activeTab.readerData) return 0;
