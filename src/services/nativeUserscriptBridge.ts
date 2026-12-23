@@ -89,11 +89,10 @@ export async function syncNativeUserscripts(localScripts: UserscriptRecord[]): P
   }
 
   const nativeIds = new Set(result.scripts.map((script) => script.id));
-  for (const script of localScripts) {
-    if (!nativeIds.has(script.id)) await saveNativeUserscript(script);
-  }
+  const missingLocalScripts = localScripts.filter((script) => !nativeIds.has(script.id));
+  for (const script of missingLocalScripts) await saveNativeUserscript(script);
 
-  return result.scripts.map((script) => {
+  const nativeRecords = result.scripts.map((script) => {
     const metadata = parseUserscriptMetadata(script.sourceCode);
     return {
       id: script.id,
@@ -110,6 +109,7 @@ export async function syncNativeUserscripts(localScripts: UserscriptRecord[]): P
       sourceOrigin: (script.sourceOrigin || 'manual') as UserscriptSourceOrigin,
     };
   });
+  return [...nativeRecords, ...missingLocalScripts];
 }
 
 export async function nativeUserscriptRequest(options: {
