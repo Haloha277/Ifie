@@ -44,9 +44,8 @@ jobs:
       - name: Build web assets
         run: npm run build
 
-      - name: Install Capacitor Android platform
-        run: |
-          npm install --no-save @capacitor/android@^7.4.3
+      - name: Verify Capacitor Android platform
+        run: npm ls @capacitor/android
 
       - name: Prepare native IFIE bridge
         run: npm run android:prepare
