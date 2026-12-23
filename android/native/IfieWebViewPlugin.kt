@@ -25,6 +25,11 @@ class IfieWebViewPlugin : Plugin() {
         userscriptInjector = UserscriptInjector(context, userscriptStorage) { url, active ->
             notifyListeners("userscriptOpenTab", JSObject().put("url", url).put("active", active))
         }
+        val userscriptPrefs = context.getSharedPreferences("ifie_userscripts", 0)
+        userscriptInjector.httpsOnly = userscriptPrefs.getBoolean("enforceHttpsOnly", true)
+        userscriptInjector.routeConsoleToGmLog = userscriptPrefs.getBoolean("routeConsoleToGmLog", true)
+        userscriptInjector.injectionEnabled = userscriptPrefs.getBoolean("globalEnabled", true) &&
+            userscriptPrefs.getBoolean("enableInjection", true)
         webViewManager = IfieWebViewManager(context, bridge.activity, userscriptInjector) { event, url, title, progress ->
             notifyListeners(event, JSObject().put("url", url).put("title", title).put("progress", progress))
         }
