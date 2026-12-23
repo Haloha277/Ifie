@@ -159,16 +159,7 @@ class IfieWebViewManager(
         webView.setDownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, _ ->
             try {
                 val filename = URLUtil.guessFileName(downloadUrl, contentDisposition, mimeType)
-                val request = DownloadManager.Request(android.net.Uri.parse(downloadUrl)).apply {
-                    setTitle(filename)
-                    setDescription("Downloading with IFIE Browser")
-                    setMimeType(mimeType)
-                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    addRequestHeader("User-Agent", userAgent ?: webView.settings.userAgentString.orEmpty())
-                    CookieManager.getInstance().getCookie(downloadUrl)?.let { addRequestHeader("Cookie", it) }
-                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
-                }
-                (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                enqueueDownload(tabId, downloadUrl, filename, mimeType, userAgent)
                 onEvent("downloadStarted", tabId, downloadUrl, filename, 0)
             } catch (error: Exception) {
                 onEvent("downloadFailed", tabId, downloadUrl, error.message ?: "Download failed", 0)
@@ -243,6 +234,26 @@ class IfieWebViewManager(
         val view = tabs[tabId]
         if (view == null) { callback(null); return }
         view.evaluateJavascript("(function(){return JSON.stringify({url:location.href,title:document.title,description:document.querySelector('meta[name=description]')?.content||'',textContent:document.body?.innerText||'',html:document.documentElement?.outerHTML||''})})()") { callback(it) }
+    }
+
+    fun downloadFile(tabId: String, url: String, filename: String): Long {
+        val view = tabs[tabId]
+        val mime = URLUtil.guessFileName(url, null, null).substringAfterLast('.', "")
+            .takeIf { it.isNotBlank() }?.let { android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+        return enqueueDownload(tabId, url, filename, mime, view?.settings?.userAgentString)
+    }
+
+    private fun enqueueDownload(tabId: String, url: String, filename: String, mimeType: String?, userAgent: String?): Long {
+        val request = DownloadManager.Request(android.net.Uri.parse(url)).apply {
+            setTitle(filename)
+            setDescription("Downloading with IFIE Browser")
+            mimeType?.let { setMimeType(it) }
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            addRequestHeader("User-Agent", userAgent ?: "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36")
+            CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+        }
+        return (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
     }
 
     fun setZoom(tabId: String, zoomPercent: Int) {
