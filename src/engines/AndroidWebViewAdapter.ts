@@ -55,12 +55,16 @@ export interface IfieCapacitorWebViewPlugin {
 
 export const IfieWebView = registerPlugin<IfieCapacitorWebViewPlugin>('IfieWebView');
 
+let activeNativeTabId = 'active';
+export function setAndroidActiveTabId(tabId: string): void {
+  activeNativeTabId = tabId;
+}
+
 export function getAndroidWebViewPlugin(): IfieCapacitorWebViewPlugin | undefined {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' ? IfieWebView : undefined;
 }
 
 export class AndroidWebViewAdapter implements BrowserEngineAdapter {
-  private activeTabId = 'active';
   readonly platform = 'android-webview' as const;
 
   private getPlugin(): IfieCapacitorWebViewPlugin | undefined {
@@ -99,7 +103,7 @@ export class AndroidWebViewAdapter implements BrowserEngineAdapter {
   }
 
   async navigate(req: EngineNavigationRequest): Promise<EngineNavigationResult> {
-    this.activeTabId = req.tabId;
+    activeNativeTabId = req.tabId;
     if (isInternalUrl(req.url)) {
       return {
         finalUrl: req.url,
@@ -144,7 +148,7 @@ export class AndroidWebViewAdapter implements BrowserEngineAdapter {
     if (!plugin) {
       throw new Error('Native WebView plugin unavailable');
     }
-    return plugin.extractPageContent({ tabId: this.activeTabId });
+    return plugin.extractPageContent({ tabId: activeNativeTabId });
   }
 
   async reload(
