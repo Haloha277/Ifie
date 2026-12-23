@@ -23,9 +23,9 @@ class IfieWebViewPlugin : Plugin() {
 
     override fun load() {
         userscriptStorage = UserscriptStorage(context)
-        userscriptInjector = UserscriptInjector(context, userscriptStorage) { url, active ->
+        userscriptInjector = UserscriptInjector(context, userscriptStorage, onOpenTab = { url, active ->
             notifyListeners("userscriptOpenTab", JSObject().put("url", url).put("active", active))
-        }
+        })
         val userscriptPrefs = context.getSharedPreferences("ifie_userscripts", 0)
         userscriptInjector.httpsOnly = userscriptPrefs.getBoolean("enforceHttpsOnly", true)
         userscriptInjector.routeConsoleToGmLog = userscriptPrefs.getBoolean("routeConsoleToGmLog", true)
