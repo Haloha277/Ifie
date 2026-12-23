@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { getAndroidWebViewPlugin } from '../../engines/AndroidWebViewAdapter';
+import { getAndroidWebViewPlugin, setAndroidActiveTabId } from '../../engines/AndroidWebViewAdapter';
 import { runEnabledExtensionInsights } from '../../services/extensionRuntime';
 import { doesScriptMatchUrl } from '../../services/userscriptMatcher';
 import { useBrowserStore } from '../../stores/useBrowserStore';
@@ -98,6 +98,7 @@ export function WebViewport() {
         visible: rect.width > 0 && rect.height > 0 && document.visibilityState === 'visible',
       });
     };
+    setAndroidActiveTabId(activeTab.id);
     void nativePlugin.setActiveTab({ tabId: activeTab.id }).then(updateBounds).catch(() => undefined);
     let removePopupListener: (() => void) | undefined;
     let removeUserscriptListener: (() => void) | undefined;
