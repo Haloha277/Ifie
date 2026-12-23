@@ -68,9 +68,7 @@ class UserscriptInjector(
     fun onPageStarted(webView: WebView, tabId: String, url: String) {
         if (!injectionEnabled) return
         resetTabUrlTracking(tabId)
-        if (documentStartScriptIds[tabId].isNullOrEmpty()) {
-            injectPhase(webView, tabId, url, UserscriptRunAt.DOCUMENT_START)
-        }
+        injectPhase(webView, tabId, url, UserscriptRunAt.DOCUMENT_START)
     }
 
     fun onPageFinished(webView: WebView, tabId: String, url: String) {
@@ -128,6 +126,7 @@ class UserscriptInjector(
         val scripts = storage.getAllScripts().filter {
             it.enabled &&
                 it.metadata.runAt == phase &&
+                !(phase == UserscriptRunAt.DOCUMENT_START && it.id in (documentStartScriptIds[tabId] ?: emptySet())) &&
                 UrlMatcher.matchesScript(it, url, isFrame = false)
         }
         if (scripts.isEmpty()) return
