@@ -3,24 +3,39 @@ package com.ifie.browser.plugins
 import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.ifie.browser.userscript.UserscriptInjector
 
+/**
+ * Owns real WebView instances attached above the Capacitor bridge WebView.
+ * Bounds are supplied in CSS pixels relative to the bridge WebView viewport.
+ */
 class IfieWebViewManager(
     private val context: Context,
     private val activity: Activity,
-    private val userscriptInjector: UserscriptInjector? = null
+    private val userscriptInjector: UserscriptInjector? = null,
+    private val onEvent: (String, String, String, Int) -> Unit = { _, _, _, _ -> }
 ) {
     private val tabs = mutableMapOf<String, WebView>()
     private val privateFlags = mutableMapOf<String, Boolean>()
+    private val bounds = mutableMapOf<String, IntArray>()
+    private var activeTabId: String? = null
+
+    private val contentRoot: ViewGroup
+        get() = activity.findViewById(android.R.id.content)
 
     fun createTab(tabId: String, isPrivate: Boolean) {
         if (tabs.containsKey(tabId)) return
         val webView = WebView(context).apply {
+            visibility = View.GONE
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = !isPrivate
             settings.databaseEnabled = !isPrivate
@@ -31,87 +46,145 @@ class IfieWebViewManager(
             settings.setSupportZoom(true)
             settings.builtInZoomControls = true
             settings.displayZoomControls = false
-            if (isPrivate) {
-                settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            }
+            if (isPrivate) settings.cacheMode = WebSettings.LOAD_NO_CACHE
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
-        if (!isPrivate) {
-            userscriptInjector?.attachBridge(webView, tabId)
-        }
+        if (!isPrivate) userscriptInjector?.attachBridge(webView, tabId)
+        val density = context.resources.displayMetrics.density
+        val initial = FrameLayout.LayoutParams(1, 1)
+        contentRoot.addView(webView, initial)
+        webView.tag = density
         tabs[tabId] = webView
         privateFlags[tabId] = isPrivate
+        if (activeTabId == null) activeTabId = tabId
+        applyVisibility()
     }
 
     fun destroyTab(tabId: String) {
         val webView = tabs.remove(tabId) ?: return
-        val isPrivate = privateFlags.remove(tabId) ?: false
+        privateFlags.remove(tabId)
+        bounds.remove(tabId)
         userscriptInjector?.resetTabUrlTracking(tabId)
-        if (isPrivate) {
+        if (webView.parent is ViewGroup) (webView.parent as ViewGroup).removeView(webView)
+        webView.stopLoading()
+        if (privateFlags[tabId] == true) {
             webView.clearHistory()
             webView.clearCache(true)
             webView.clearFormData()
         }
-        webView.stopLoading()
         webView.destroy()
+        if (activeTabId == tabId) activeTabId = tabs.keys.firstOrNull()
+        applyVisibility()
     }
 
-    fun suspendTab(tabId: String) {
-        tabs[tabId]?.onPause()
-    }
-
-    fun resumeTab(tabId: String) {
-        tabs[tabId]?.onResume()
-    }
-
-    fun navigate(
-        tabId: String,
-        url: String,
-        desktopMode: Boolean,
-        javaScriptEnabled: Boolean,
-        onComplete: (finalUrl: String, title: String, isHttps: Boolean) -> Unit
-    ) {
-        if (!tabs.containsKey(tabId)) {
-            createTab(tabId, false)
+    fun setBounds(tabId: String, left: Int, top: Int, width: Int, height: Int, visible: Boolean) {
+        val webView = tabs[tabId] ?: return
+        bounds[tabId] = intArrayOf(left, top, width.coerceAtLeast(0), height.coerceAtLeast(0))
+        if (visible && activeTabId == tabId && width > 0 && height > 0) {
+            val density = context.resources.displayMetrics.density
+            val bridgeLocation = IntArray(2)
+            val rootLocation = IntArray(2)
+            activity.window.decorView.findViewById<View>(android.R.id.content)?.getLocationOnScreen(rootLocation)
+            // Capacitor's WebView is the first WebView child in the content root.
+            val bridge = findBridgeWebView(contentRoot, webView)
+            bridge?.getLocationOnScreen(bridgeLocation)
+            val x = ((bridgeLocation[0] - rootLocation[0]) / density + left).toInt()
+            val y = ((bridgeLocation[1] - rootLocation[1]) / density + top).toInt()
+            val params = FrameLayout.LayoutParams((width * density).toInt(), (height * density).toInt())
+            params.leftMargin = (x * density).toInt()
+            params.topMargin = (y * density).toInt()
+            webView.layoutParams = params
         }
+        webView.visibility = if (visible && activeTabId == tabId) View.VISIBLE else View.GONE
+    }
+
+    private fun findBridgeWebView(root: ViewGroup, native: WebView): WebView? {
+        for (i in 0 until root.childCount) {
+            val child = root.getChildAt(i)
+            if (child is WebView && child !== native) return child
+        }
+        return null
+    }
+
+    fun setActiveTab(tabId: String) {
+        if (!tabs.containsKey(tabId)) return
+        activeTabId = tabId
+        applyVisibility()
+    }
+
+    private fun applyVisibility() {
+        tabs.forEach { (id, view) ->
+            val b = bounds[id]
+            val shouldShow = id == activeTabId && b != null && b[2] > 0 && b[3] > 0
+            view.visibility = if (shouldShow) View.VISIBLE else View.GONE
+            if (shouldShow && b != null) setBounds(id, b[0], b[1], b[2], b[3], true)
+        }
+    }
+
+    fun suspendTab(tabId: String) { tabs[tabId]?.onPause() }
+    fun resumeTab(tabId: String) { tabs[tabId]?.onResume() }
+    fun reload(tabId: String) { tabs[tabId]?.reload() }
+    fun stopLoading(tabId: String) { tabs[tabId]?.stopLoading() }
+    fun goBack(tabId: String): Boolean {
+        val view = tabs[tabId] ?: return false
+        if (!view.canGoBack()) return false
+        view.goBack()
+        return true
+    }
+    fun goForward(tabId: String): Boolean {
+        val view = tabs[tabId] ?: return false
+        if (!view.canGoForward()) return false
+        view.goForward()
+        return true
+    }
+
+    fun navigate(tabId: String, url: String, desktopMode: Boolean, javaScriptEnabled: Boolean,
+        onComplete: (finalUrl: String, title: String, isHttps: Boolean) -> Unit) {
+        if (!tabs.containsKey(tabId)) createTab(tabId, false)
         val webView = tabs[tabId] ?: return
         val isPrivate = privateFlags[tabId] ?: false
         webView.settings.javaScriptEnabled = javaScriptEnabled
-        // Keep native WebView User-Agent unless user explicitly enables Desktop mode.
-        // Do not spoof navigator.platform, canvas, WebGL, timezone, or EventTarget globally.
         webView.settings.userAgentString = if (desktopMode) {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-        } else {
-            null
+        } else null
+        var completedForUrl: String? = null
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                onEvent("loadingProgress", view?.url ?: url, view?.title ?: "", newProgress)
+            }
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val scheme = request?.url?.scheme ?: return true
                 return scheme != "http" && scheme != "https"
             }
-
             override fun onPageStarted(view: WebView?, startedUrl: String?, favicon: Bitmap?) {
-                if (!isPrivate && view != null && startedUrl != null) {
+                completedForUrl = null
+                onEvent("loadingState", startedUrl ?: url, view?.title ?: "", 0)
+                if (!isPrivate && view != null && startedUrl != null)
                     userscriptInjector?.onPageStarted(view, tabId, startedUrl)
-                }
             }
-
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
-                val resolved = finishedUrl ?: url
-                if (!isPrivate && view != null) {
-                    userscriptInjector?.onPageFinished(view, tabId, resolved)
-                }
-                onComplete(resolved, view?.title ?: resolved, resolved.startsWith("https://"))
+                val finalUrl = finishedUrl ?: view?.url ?: url
+                if (completedForUrl == finalUrl) return
+                completedForUrl = finalUrl
+                if (!isPrivate && view != null) userscriptInjector?.onPageFinished(view, tabId, finalUrl)
+                val title = view?.title ?: finalUrl
+                onEvent("navigationChanged", finalUrl, title, 100)
+                onComplete(finalUrl, title, finalUrl.startsWith("https://"))
             }
         }
         webView.loadUrl(url)
     }
 
+    fun extractPageContent(tabId: String, callback: (String?) -> Unit) {
+        val view = tabs[tabId]
+        if (view == null) { callback(null); return }
+        view.evaluateJavascript("(function(){return JSON.stringify({url:location.href,title:document.title,description:document.querySelector('meta[name=description]')?.content||'',textContent:document.body?.innerText||'',html:document.documentElement?.outerHTML||''})})()") { callback(it) }
+    }
+
     fun setZoom(tabId: String, zoomPercent: Int) {
         tabs[tabId]?.settings?.textZoom = zoomPercent.coerceIn(50, 200)
     }
-
-    fun clearAllCaches() {
-        tabs.values.forEach { it.clearCache(true) }
-    }
+    fun clearAllCaches() { tabs.values.forEach { it.clearCache(true) } }
 }
