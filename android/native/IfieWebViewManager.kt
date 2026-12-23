@@ -16,6 +16,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.SslErrorHandler
+import android.net.http.SslError
 import android.webkit.URLUtil
 import com.ifie.browser.userscript.UserscriptInjector
 
@@ -151,7 +153,7 @@ class IfieWebViewManager(
         webView.settings.userAgentString = if (desktopMode) {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         } else null
-        var completedForUrl: String? = null
+        var navigationResolved = false
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
         webView.settings.setSupportMultipleWindows(true)
         webView.setDownloadListener { downloadUrl, userAgent, contentDisposition, mimeType, _ ->
@@ -201,15 +203,33 @@ class IfieWebViewManager(
                 return scheme != "http" && scheme != "https"
             }
             override fun onPageStarted(view: WebView?, startedUrl: String?, favicon: Bitmap?) {
-                completedForUrl = null
+                navigationResolved = false
                 onEvent("loadingState", startedUrl ?: url, view?.title ?: "", 0)
                 if (!isPrivate && view != null && startedUrl != null)
                     userscriptInjector?.onPageStarted(view, tabId, startedUrl)
             }
+            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
+                if (request?.isForMainFrame == true && !navigationResolved) {
+                    navigationResolved = true
+                    val failedUrl = request.url.toString()
+                    val message = error?.description?.toString() ?: "Page load failed"
+                    onEvent("loadingState", failedUrl, message, 100)
+                    onComplete(failedUrl, message, failedUrl.startsWith("https://"))
+                }
+            }
+            override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
+                handler?.cancel()
+                if (!navigationResolved) {
+                    navigationResolved = true
+                    val failedUrl = error?.url ?: view?.url ?: url
+                    onEvent("loadingState", failedUrl, "SSL certificate error", 100)
+                    onComplete(failedUrl, "SSL certificate error", false)
+                }
+            }
             override fun onPageFinished(view: WebView?, finishedUrl: String?) {
                 val finalUrl = finishedUrl ?: view?.url ?: url
-                if (completedForUrl == finalUrl) return
-                completedForUrl = finalUrl
+                if (navigationResolved) return
+                navigationResolved = true
                 if (!isPrivate && view != null) userscriptInjector?.onPageFinished(view, tabId, finalUrl)
                 val title = view?.title ?: finalUrl
                 onEvent("navigationChanged", finalUrl, title, 100)
