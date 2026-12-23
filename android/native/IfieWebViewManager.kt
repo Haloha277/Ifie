@@ -255,9 +255,7 @@ class IfieWebViewManager(
                 callback("""{"ok":false,"error":"Only HTTP and HTTPS navigation is allowed"}""")
                 return
             }
-            navigate(tabId, destination, false, true) { finalUrl, title, _ ->
-                callback(org.json.JSONObject().put("ok", true).put("summary", "Navigated to $title").put("data", org.json.JSONObject().put("url", finalUrl)).toString())
-            }
+            callback(org.json.JSONObject().put("ok", true).put("summary", "Navigation approved").put("data", org.json.JSONObject().put("url", destination)).toString())
             return
         }
         if (action == "wait") {
@@ -280,7 +278,7 @@ class IfieWebViewManager(
                 (function(){return JSON.stringify({ok:true,summary:'Captured page snapshot',data:{url:location.href,title:document.title,textContent:(document.body&&document.body.innerText||'').slice(0,100000),html:(document.documentElement&&document.documentElement.outerHTML||'').slice(0,150000)}})})()
             """.trimIndent()
             "click_element" -> """
-                (function(){try{var e=document.querySelector($selectorJs);if(!e)return JSON.stringify({ok:false,error:'Element not found'});if(e.closest('form')&&e.closest('form').querySelector('input[type=password],input[autocomplete*=one-time-code],[name*=captcha]'))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Interaction with authentication or CAPTCHA forms is blocked'});if(e.matches('input[type=password],input[autocomplete*=one-time-code],[name*=captcha]'))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Protected input interaction is blocked'});var href=e.closest('a')&&e.closest('a').href;e.click();return JSON.stringify({ok:true,summary:'Clicked element',data:href?{navigateTo:href}:{}})}catch(e){return JSON.stringify({ok:false,error:String(e)})}})()
+                (function(){try{var e=document.querySelector($selectorJs);if(!e)return JSON.stringify({ok:false,error:'Element not found'});if(e.closest('form')&&e.closest('form').querySelector('input[type=password],input[autocomplete*=one-time-code],[name*=captcha]'))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Interaction with authentication or CAPTCHA forms is blocked'});if(e.matches('input[type=password],input[autocomplete*=one-time-code],[name*=captcha]'))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Protected input interaction is blocked'});var href=e.closest('a')&&e.closest('a').href;if(href)return JSON.stringify({ok:true,summary:'Selected link',data:{navigateTo:href}});e.click();return JSON.stringify({ok:true,summary:'Clicked element',data:{}})}catch(e){return JSON.stringify({ok:false,error:String(e)})}})()
             """.trimIndent()
             "type_text" -> """
                 (function(){try{var e=document.querySelector($selectorJs);if(!e)return JSON.stringify({ok:false,error:'Element not found'});var t=(e.type||'').toLowerCase(),n=(e.name||e.id||'').toLowerCase(),a=(e.getAttribute('autocomplete')||'').toLowerCase();if(t==='password'||a.includes('one-time-code')||/password|passwd|otp|2fa|captcha|token/.test(n))return JSON.stringify({ok:false,blockedByPolicy:true,error:'Password, OTP, 2FA and CAPTCHA fields are blocked'});e.focus();if('value' in e)e.value=$valueJs;else e.textContent=$valueJs;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return JSON.stringify({ok:true,summary:'Text entered'})}catch(e){return JSON.stringify({ok:false,error:String(e)})}})()
