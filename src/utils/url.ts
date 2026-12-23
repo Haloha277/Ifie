@@ -56,6 +56,7 @@ const INTERNAL_ROUTES = new Set<string>([
   'ifie://offline',
   'ifie://settings',
   'ifie://extensions',
+  'ifie://userscripts',
   'ifie://automation',
   'ifie://vpn',
 ]);
@@ -171,6 +172,8 @@ export function getInternalTitle(url: string): string {
       return 'Settings';
     case 'ifie://extensions':
       return 'Extensions';
+    case 'ifie://userscripts':
+      return 'Userscripts';
     case 'ifie://automation':
       return 'Automation';
     case 'ifie://vpn':

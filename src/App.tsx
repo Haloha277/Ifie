@@ -6,6 +6,7 @@ import { PageMenuPopover } from './components/chrome/PageMenuPopover';
 import { QuickMenuSheet } from './components/chrome/QuickMenuSheet';
 import { ClearDataModal } from './components/panels/ClearDataModal';
 import { TabManager } from './components/panels/TabManager';
+import { UserscriptPopupPopover } from './components/userscripts/UserscriptPopupPopover';
 import { SearchOverlay } from './components/viewport/SearchOverlay';
 import { WebViewport } from './components/viewport/WebViewport';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -82,6 +83,7 @@ export default function App() {
       <TabManager />
       <PageMenuPopover />
       <QuickMenuSheet />
+      <UserscriptPopupPopover />
       <SearchOverlay />
       <ClearDataModal />
 

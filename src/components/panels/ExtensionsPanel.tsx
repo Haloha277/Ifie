@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Info, Puzzle, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronUp, FileCode2, Info, Puzzle, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useBrowserStore } from '../../stores/useBrowserStore';
 
@@ -6,6 +6,7 @@ export function ExtensionsPanel() {
   const extensions = useBrowserStore((s) => s.extensions);
   const toggleExtension = useBrowserStore((s) => s.toggleExtension);
   const updateExtensionSetting = useBrowserStore((s) => s.updateExtensionSetting);
+  const navigateTo = useBrowserStore((s) => s.navigateTo);
 
   const [expandedId, setExpandedId] = useState<string | null>(extensions[0]?.id || null);
 
@@ -19,6 +20,30 @@ export function ExtensionsPanel() {
           <p className="text-xs text-zinc-500 mt-0.5">
             IFIE sandboxed modular extension architecture with explicit permission scoping
           </p>
+        </div>
+
+        {/* Userscripts Manager Quick Entry */}
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#17171D] border border-zinc-200 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-[#7C5CFF]/15 flex items-center justify-center shrink-0">
+              <FileCode2 className="w-5 h-5 text-[#7C5CFF]" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                IFIE Userscripts Manager
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Kelola userscript kustom dengan editor JS, GM_* API, dan sandbox isolasi.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void navigateTo('ifie://userscripts')}
+            className="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-[#7C5CFF] hover:bg-[#6A48F5] whitespace-nowrap shrink-0"
+          >
+            Buka Userscripts
+          </button>
         </div>
 
         {/* Honest Platform Architecture Scope Notice */}

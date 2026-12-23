@@ -24,6 +24,7 @@ export type InternalRoute =
   | 'ifie://offline'
   | 'ifie://settings'
   | 'ifie://extensions'
+  | 'ifie://userscripts'
   | 'ifie://automation'
   | 'ifie://vpn';
 

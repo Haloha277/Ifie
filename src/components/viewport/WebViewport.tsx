@@ -3,17 +3,18 @@ import {
   BookOpen,
   Download,
   ExternalLink,
+  FileCode2,
   Globe,
   Info,
   Plus,
   RotateCw,
   Sparkles,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { getAndroidWebViewPlugin } from '../../engines/AndroidWebViewAdapter';
-import { isAndroidNativeRuntime } from '../../engines/EngineFactory';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { runEnabledExtensionInsights } from '../../services/extensionRuntime';
+import { doesScriptMatchUrl } from '../../services/userscriptMatcher';
 import { useBrowserStore } from '../../stores/useBrowserStore';
+import { useUserscriptStore } from '../../stores/useUserscriptStore';
 import { isInternalUrl } from '../../utils/url';
 import { FindInPageBar } from './FindInPageBar';
 import { HomePage } from './HomePage';
@@ -42,6 +43,9 @@ const AutomationPanel = lazy(() =>
 const VpnPanel = lazy(() =>
   import('../panels/VpnPanel').then((m) => ({ default: m.VpnPanel })),
 );
+const UserscriptsPanel = lazy(() =>
+  import('../userscripts/UserscriptsPanel').then((m) => ({ default: m.UserscriptsPanel })),
+);
 
 function highlightText(text: string, query: string) {
   if (!query.trim()) return text;
@@ -64,7 +68,6 @@ export function WebViewport() {
   const settings = useBrowserStore((s) => s.settings);
   const extensions = useBrowserStore((s) => s.extensions);
   const findQuery = useBrowserStore((s) => s.findQuery);
-  const nativeOverlayOpen = useBrowserStore((s) => s.searchOverlayOpen || s.quickMenuOpen || s.tabManagerOpen || s.pageMenuOpen || s.clearDataModalOpen || s.aiDrawerOpen || s.aiSettingsOpen || s.automationDrawerOpen || Boolean(s.toast));
 
   const navigateTo = useBrowserStore((s) => s.navigateTo);
   const createTab = useBrowserStore((s) => s.createTab);
@@ -75,72 +78,6 @@ export function WebViewport() {
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
-  const nativeViewportRef = useRef<HTMLDivElement>(null);
-  const nativeAndroid = isAndroidNativeRuntime();
-
-  useEffect(() => {
-    const plugin = getAndroidWebViewPlugin();
-    if (!plugin) return;
-    let removeListener: (() => void) | undefined;
-    void plugin.addListener('navigationChanged', (event) => {
-      if (!event.tabId || !event.finalUrl) return;
-      const current = useBrowserStore.getState();
-      const tab = current.tabs.find((item) => item.id === event.tabId);
-      if (!tab || tab.url === event.finalUrl) return;
-      const nextHistory = tab.historyStack[tab.historyIndex] === event.finalUrl
-        ? tab.historyStack
-        : [...tab.historyStack.slice(0, tab.historyIndex + 1), event.finalUrl];
-      useBrowserStore.setState((state) => ({
-        tabs: state.tabs.map((item) => item.id === event.tabId ? {
-          ...item,
-          url: event.finalUrl,
-          title: event.title || event.finalUrl,
-          isHttps: event.isHttps,
-          isLoading: false,
-          loadProgress: 100,
-          historyStack: nextHistory,
-          historyIndex: nextHistory.length - 1,
-          error: undefined,
-        } : item),
-      }));
-      if (!tab.isPrivate) {
-        current.recordHistory({
-          title: event.title || event.finalUrl,
-          url: event.finalUrl,
-          type: 'web',
-        });
-      }
-    }).then((handle) => {
-      removeListener = () => { void handle.remove(); };
-    });
-    return () => removeListener?.();
-  }, []);
-
-  useEffect(() => {
-    const plugin = getAndroidWebViewPlugin();
-    if (!plugin) return;
-    const tabId = activeTab.id;
-    const hide = () => void plugin.setViewport({ tabId, left: 0, top: 0, width: 0, height: 0, visible: false });
-    if (isInternalUrl(activeTab.url) || activeTab.error || nativeOverlayOpen) {
-      hide();
-      return;
-    }
-    const host = nativeViewportRef.current;
-    if (!host) return;
-    const updateBounds = () => {
-      const rect = host.getBoundingClientRect();
-      void plugin.setViewport({ tabId, left: rect.left, top: rect.top, width: rect.width, height: rect.height, visible: rect.width > 0 && rect.height > 0 });
-    };
-    updateBounds();
-    const observer = new ResizeObserver(updateBounds);
-    observer.observe(host);
-    window.addEventListener('resize', updateBounds);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', updateBounds);
-      hide();
-    };
-  }, [activeTab.id, activeTab.url, activeTab.error, nativeOverlayOpen]);
 
   const matchCount = useMemo(() => {
     if (!findQuery.trim() || !activeTab.readerData) return 0;
@@ -159,6 +96,17 @@ export function WebViewport() {
     [extensions],
   );
 
+  const userscripts = useUserscriptStore((s) => s.scripts);
+  const userscriptSettings = useUserscriptStore((s) => s.settings);
+  const setUserscriptPopupOpen = useUserscriptStore((s) => s.setPopupOpen);
+
+  const matchedUserscriptCount = useMemo(() => {
+    if (isInternalUrl(activeTab.url) || !userscriptSettings.globalEnabled || !userscriptSettings.enableInjection) {
+      return 0;
+    }
+    return userscripts.filter((sc) => doesScriptMatchUrl(sc, activeTab.url)).length;
+  }, [activeTab.url, userscripts, userscriptSettings.globalEnabled, userscriptSettings.enableInjection]);
+
   if (isInternalUrl(activeTab.url)) {
     const renderInternal = () => {
       switch (activeTab.url) {
@@ -174,6 +122,8 @@ export function WebViewport() {
           return <SettingsPanel />;
         case 'ifie://extensions':
           return <ExtensionsPanel />;
+        case 'ifie://userscripts':
+          return <UserscriptsPanel />;
         case 'ifie://automation':
           return <AutomationPanel />;
         case 'ifie://vpn':
@@ -217,8 +167,6 @@ export function WebViewport() {
             <span className="text-emerald-600 dark:text-emerald-400 font-medium">
               Offline Snapshot
             </span>
-          ) : nativeAndroid ? (
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium">Native Android WebView</span>
           ) : activeTab.frameAllowed ? (
             <span className="text-zinc-600 dark:text-zinc-300 font-medium">
               {activeTab.renderMode === 'iframe' ? 'Live Frame' : 'Safe Reader View'}
@@ -234,7 +182,17 @@ export function WebViewport() {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {!nativeAndroid && activeTab.frameAllowed && activeTab.renderMode !== 'offline' && (
+          {matchedUserscriptCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setUserscriptPopupOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-[#7C5CFF]/15 border border-[#7C5CFF]/30 text-[#B49DFF] hover:bg-[#7C5CFF]/25 inline-flex items-center gap-1.5 tabular-nums"
+            >
+              <FileCode2 className="w-3 h-3" />
+              <span>{matchedUserscriptCount} Script</span>
+            </button>
+          )}
+          {activeTab.frameAllowed && activeTab.renderMode !== 'offline' && (
             <button
               type="button"
               onClick={() =>
@@ -274,12 +232,7 @@ export function WebViewport() {
       </div>
 
       {/* Main Content Area */}
-      <div ref={nativeViewportRef} className="flex-1 min-h-0 relative overflow-hidden">
-      {nativeAndroid ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-white dark:bg-[#111115] text-xs text-zinc-500">
-          {activeTab.isLoading ? 'Loading website…' : 'Native WebView'}
-        </div>
-      ) : activeTab.error && !activeTab.readerData ? (
+      {activeTab.error && !activeTab.readerData ? (
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="max-w-md w-full rounded-2xl bg-zinc-50 dark:bg-[#191920] border border-zinc-200 dark:border-white/[0.08] p-6 space-y-4 text-center">
             <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
@@ -514,7 +467,6 @@ export function WebViewport() {
           </article>
         </div>
       )}
-      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Bot,
   Copy,
+  FileCode2,
   Home,
   Lock,
   MoreVertical,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { type FormEvent, type RefObject, useEffect, useState } from 'react';
 import { useBrowserStore } from '../../stores/useBrowserStore';
+import { useUserscriptStore } from '../../stores/useUserscriptStore';
 import { getDisplayHost, isInternalUrl } from '../../utils/url';
 import { IfieLogo } from '../icons/IfieLogo';
 
@@ -32,6 +34,9 @@ export function AddressBar({ inputRef }: AddressBarProps) {
   const settings = useBrowserStore((s) => s.settings);
   const aiDrawerOpen = useBrowserStore((s) => s.aiDrawerOpen);
   const automationDrawerOpen = useBrowserStore((s) => s.automationDrawerOpen);
+  const userscriptPopupOpen = useUserscriptStore((s) => s.popupOpen);
+  const setUserscriptPopupOpen = useUserscriptStore((s) => s.setPopupOpen);
+  const userscriptsEnabled = useUserscriptStore((s) => s.settings.globalEnabled);
 
   const navigateTo = useBrowserStore((s) => s.navigateTo);
   const goBack = useBrowserStore((s) => s.goBack);
@@ -296,6 +301,22 @@ export function AddressBar({ inputRef }: AddressBarProps) {
           className="hidden md:flex w-9 h-9 rounded-lg items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors shrink-0"
         >
           <Puzzle className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setUserscriptPopupOpen(!userscriptPopupOpen)}
+          title="IFIE Userscripts"
+          aria-label="Open IFIE Userscripts menu"
+          className={`flex w-9 h-9 rounded-lg items-center justify-center transition-colors shrink-0 ${
+            userscriptPopupOpen
+              ? 'bg-[#7C5CFF] text-white'
+              : userscriptsEnabled
+                ? 'text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-white/[0.06]'
+                : 'text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.06]'
+          }`}
+        >
+          <FileCode2 className="w-4 h-4" />
         </button>
 
         <button

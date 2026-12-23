@@ -4,6 +4,7 @@ import {
   Clock,
   Download,
   FileArchive,
+  FileCode2,
   Gauge,
   Moon,
   Palette,
@@ -277,6 +278,18 @@ export function QuickMenuSheet() {
           >
             <Puzzle className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
             <span>Ekstensi</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openRoute('ifie://userscripts')}
+            className="col-span-2 flex items-center justify-between px-3.5 py-3 rounded-xl bg-zinc-100/80 dark:bg-[#202027] hover:bg-zinc-200/70 dark:hover:bg-[#282831] text-sm font-medium text-zinc-800 dark:text-zinc-100"
+          >
+            <span className="flex items-center gap-3">
+              <FileCode2 className="w-4 h-4 text-[#7C5CFF]" />
+              <span>Userscripts</span>
+            </span>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400">Manager & Editor</span>
           </button>
         </div>
 

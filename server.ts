@@ -7,6 +7,7 @@ import { aiRouter } from './server/routes/ai.ts';
 import { automationRouter } from './server/routes/automation.ts';
 import { browserRouter } from './server/routes/browser.ts';
 import { downloadsRouter } from './server/routes/downloads.ts';
+import { userscriptsRouter } from './server/routes/userscripts.ts';
 import { vpnRouter } from './server/routes/vpn.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -39,6 +40,7 @@ async function startServer() {
   app.use('/api/ai', aiRouter);
   app.use('/api/automation', automationRouter);
   app.use('/api/downloads', downloadsRouter);
+  app.use('/api/userscripts', userscriptsRouter);
   app.use('/api/vpn', vpnRouter);
 
   const distDir = path.resolve(__dirname, 'dist');
