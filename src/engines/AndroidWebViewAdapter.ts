@@ -45,6 +45,7 @@ export interface IfieCapacitorWebViewPlugin {
   downloadFile(options: { tabId: string; url: string; filename: string }): Promise<{ downloadId: number }>;
   getDownloadStatus(options: { downloadId: number }): Promise<{ status: 'queued' | 'downloading' | 'completed' | 'failed'; totalBytes: number; receivedBytes: number; reason: number; localUri?: string | null }>;
   openDownloadedFile(options: { uri: string; mimeType?: string }): Promise<void>;
+  executeAutomationStep(options: { tabId: string; action: string; targetUrl?: string; selector?: string; value?: string; waitMs?: number; approved?: boolean; permissions: Record<string, boolean> }): Promise<{ ok: boolean; action?: string; durationMs?: number; summary?: string; requiresConfirmation?: boolean; blockedByPolicy?: boolean; data?: unknown; clientInstruction?: { type: string; value: string }; error?: string }>;
   clearBrowsingData(options: {
     cookies: boolean;
     cache: boolean;
