@@ -18,6 +18,10 @@ export interface NativeWebViewNavigationEvent {
 export interface IfieCapacitorWebViewPlugin {
   addListener(eventName: 'navigationChanged', listener: (event: NativeWebViewNavigationEvent) => void): Promise<{ remove(): Promise<void> }>;
   setViewport(options: { tabId: string; left: number; top: number; width: number; height: number; visible: boolean }): Promise<void>;
+  setActiveTab(options: { tabId: string }): Promise<void>;
+  goBack(options: { tabId: string }): Promise<{ didNavigate: boolean }>;
+  goForward(options: { tabId: string }): Promise<{ didNavigate: boolean }>;
+  addListener(eventName: 'loadingProgress' | 'loadingState', listener: (event: { url: string; title: string; progress: number }) => void): Promise<{ remove(): Promise<void> }>;
   createTab(options: { tabId: string; isPrivate: boolean }): Promise<void>;
   destroyTab(options: { tabId: string }): Promise<void>;
   suspendTab(options: { tabId: string }): Promise<void>;
