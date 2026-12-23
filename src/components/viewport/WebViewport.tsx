@@ -99,6 +99,13 @@ export function WebViewport() {
       });
     };
     void nativePlugin.setActiveTab({ tabId: activeTab.id }).then(updateBounds).catch(() => undefined);
+    let removePopupListener: (() => void) | undefined;
+    void nativePlugin.addListener('popupRequested', ({ url }) => {
+      if (url) createTab({ url });
+    }).then((listener) => {
+      if (disposed) void listener.remove();
+      else removePopupListener = () => { void listener.remove(); };
+    }).catch(() => undefined);
     const element = nativeViewportRef.current;
     const observer = element && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateBounds) : null;
     if (element && observer) observer.observe(element);
@@ -108,6 +115,7 @@ export function WebViewport() {
     updateBounds();
     return () => {
       disposed = true;
+      removePopupListener?.();
       observer?.disconnect();
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('scroll', updateBounds, true);
