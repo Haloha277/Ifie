@@ -15,6 +15,14 @@ import {
 } from '../services/userscriptEngine';
 import { doesScriptMatchUrl } from '../services/userscriptMatcher';
 import {
+  deleteNativeUserscript,
+  isAndroidNativeUserscripts,
+  saveNativeUserscript,
+  setNativeUserscriptEnabled,
+  setNativeUserscriptSettings,
+  syncNativeUserscripts,
+} from '../services/nativeUserscriptBridge';
+import {
   compareSemver,
   createDefaultUserscriptSource,
   parseUserscriptMetadata,
@@ -350,6 +358,7 @@ export const useUserscriptStore = create<UserscriptStoreState>((set, get) => ({
       saveUserscripts(next);
       return { scripts: next };
     });
+    void saveNativeUserscript(record).catch(() => undefined);
     return record;
   },
 
@@ -374,6 +383,8 @@ export const useUserscriptStore = create<UserscriptStoreState>((set, get) => ({
       saveUserscripts(next);
       return { scripts: next };
     });
+    const updated = get().scripts.find((sc) => sc.id === id);
+    if (updated) void saveNativeUserscript(updated).catch(() => undefined);
   },
 
   toggleScript: (id) => {
@@ -382,10 +393,13 @@ export const useUserscriptStore = create<UserscriptStoreState>((set, get) => ({
       saveUserscripts(next);
       return { scripts: next };
     });
+    const updated = get().scripts.find((sc) => sc.id === id);
+    if (updated) void setNativeUserscriptEnabled(id, updated.enabled).catch(() => undefined);
   },
 
   deleteScript: (id) => {
     clearGmStorage(id);
+    void deleteNativeUserscript(id).catch(() => undefined);
     set((s) => {
       const next = s.scripts.filter((sc) => sc.id !== id);
       saveUserscripts(next);
@@ -417,6 +431,7 @@ export const useUserscriptStore = create<UserscriptStoreState>((set, get) => ({
       saveUserscriptSettings(next);
       return { settings: next };
     });
+    void setNativeUserscriptSettings(get().settings).catch(() => undefined);
   },
 
   resetSettings: () => {
@@ -433,6 +448,7 @@ export const useUserscriptStore = create<UserscriptStoreState>((set, get) => ({
     };
     saveUserscriptSettings(defaults);
     set({ settings: defaults });
+    void setNativeUserscriptSettings(defaults).catch(() => undefined);
   },
 
   stageImportFromText: (sourceCode, origin, sourceUrl) => {
@@ -638,3 +654,15 @@ export const useUserscriptStore = create<UserscriptStoreState>((set, get) => ({
     }
   },
 }));
+
+if (isAndroidNativeUserscripts()) {
+  void syncNativeUserscripts(useUserscriptStore.getState().scripts)
+    .then((nativeScripts) => {
+      void setNativeUserscriptSettings(useUserscriptStore.getState().settings).catch(() => undefined);
+      if (nativeScripts) {
+        saveUserscripts(nativeScripts);
+        useUserscriptStore.setState({ scripts: nativeScripts });
+      }
+    })
+    .catch(() => undefined);
+}
